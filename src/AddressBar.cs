@@ -115,7 +115,7 @@ namespace LoveMyShelf {
         void Inside(Part part,Button at) {
             var menu=new ContextMenu {PlacementTarget=at,Placement=PlacementMode.Bottom};
             if(part.Kind=="lms") {
-                foreach(var album in new[]{owner.AllCropsAlbum,owner.UnfinishedAlbum}){var a=album;var item=new MenuItem {Header=a.Name};item.Click+=delegate {owner.ShowAlbum(a);};menu.Items.Add(item);}
+                foreach(var album in new[]{owner.EverythingAlbum,owner.AllCropsAlbum,owner.UnfinishedAlbum}){var a=album;var item=new MenuItem {Header=a.Name};item.Click+=delegate {owner.ShowAlbum(a);};menu.Items.Add(item);}
                 menu.Items.Add(new Separator());
                 foreach(var album in owner.Store.VisibleAlbums()){var a=album;var item=new MenuItem {Header=a.Name,ToolTip=a.Source};item.Click+=delegate {owner.NavigateTo(a.Source);};menu.Items.Add(item);}
             } else if(part.Kind=="pc") {

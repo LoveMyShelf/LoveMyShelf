@@ -620,6 +620,11 @@ namespace LoveMyShelf {
             string source=Path.GetDirectoryName(photo.Original);
             if(source!=null && String.Equals(AlbumFolderOf(source),parent,StringComparison.OrdinalIgnoreCase))RecordsFor(source);
         }
+        // All files: every photo and video in the folders added to LoveMyShelf and their subfolders, with a cover or not.
+        // A folder added inside another added one is read once.
+        internal List<Photo> AddedFolderPhotos(out int skipped,CancellationToken token,Action<int> found) {
+            return ScanFolderTrees(VisibleAlbums().Select(a=>a.Source).Where(s=>!String.IsNullOrEmpty(s)),false,out skipped,token,found);
+        }
         internal List<Photo> FolderTreePhotos(string top,out int skipped,CancellationToken token,Action<int> found) {
             token.ThrowIfCancellationRequested();
             skipped=0;

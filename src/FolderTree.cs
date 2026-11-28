@@ -214,6 +214,7 @@ namespace LoveMyShelf {
             Items.Clear();
             var folded=new HashSet<string>((owner.Settings.TreeFolded??"").Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries));
             var lms=Row(new TreeEntry {Kind="lms",Label=Covers.AppName,Group="lms"},false);
+            lms.Items.Add(Row(new TreeEntry {Kind="everything",Label=owner.EverythingAlbum.Name,Album=owner.EverythingAlbum},false));
             lms.Items.Add(Row(new TreeEntry {Kind="coverO",Label=owner.AllCropsAlbum.Name,Album=owner.AllCropsAlbum},false));
             lms.Items.Add(Row(new TreeEntry {Kind="coverX",Label=owner.UnfinishedAlbum.Name,Album=owner.UnfinishedAlbum},false));
             lms.Items.Add(Row(new TreeEntry {Kind="similar",Label=owner.SimilarAlbum.Name,Album=owner.SimilarAlbum},false));
@@ -483,6 +484,7 @@ namespace LoveMyShelf {
             {"network","M 7,1.5 L 11,1.5 L 11,5 L 7,5 Z M 9,5 L 9,9.5 M 4,12.5 L 4,9.5 L 14,9.5 L 14,12.5 M 2,12.5 L 6,12.5 L 6,16 L 2,16 Z M 12,12.5 L 16,12.5 L 16,16 L 12,16 Z"},
             {"computer","M 2,3 L 16,3 L 16,12 L 2,12 Z M 6,15.5 L 12,15.5 M 9,12 L 9,15.5"},
             {"pin","M 6.5,2.5 L 11.5,2.5 L 10.5,7 L 13,9.5 L 5,9.5 L 7.5,7 Z M 9,9.5 L 9,15.5"},
+            {"everything","M 2.5,2.5 L 7.5,2.5 L 7.5,8 L 2.5,8 Z M 10.5,2.5 L 15.5,2.5 L 15.5,8 L 10.5,8 Z M 2.5,10 L 7.5,10 L 7.5,15.5 L 2.5,15.5 Z M 10.5,10 L 15.5,10 L 15.5,15.5 L 10.5,15.5 Z"},
             {"coverO","M 5.5,1.5 L 12.5,1.5 L 12.5,16.5 L 5.5,16.5 Z M 9,7 A 2,2 0 1 1 8.99,7 Z"},
             {"coverX","M 5.5,1.5 L 12.5,1.5 L 12.5,16.5 L 5.5,16.5 Z M 7.3,7.3 L 10.7,10.7 M 10.7,7.3 L 7.3,10.7"},
             {"similar","M 2.5,4.5 L 10.5,4.5 L 10.5,15.5 L 2.5,15.5 Z M 7.5,2.5 L 15.5,2.5 L 15.5,13.5 L 10.5,13.5"},

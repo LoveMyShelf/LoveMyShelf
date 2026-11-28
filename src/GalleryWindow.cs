@@ -650,7 +650,7 @@ namespace LoveMyShelf {
         AiWorkPanel aiWork;
         readonly TextBlock count=UI.Text("",11,true), emptyTitle=UI.Text("",20), marqueeHint=UI.Text("",11.5,true);
         readonly TextBlock emptyHelp=UI.Text("",14,true);
-        readonly Button allCropsButton,unfinishedButton,emptyAction,sortButton;
+        readonly Button everythingButton,allCropsButton,unfinishedButton,emptyAction,sortButton;
         bool canShuffle;
         readonly DockPanel footerStatus=new DockPanel();
         readonly StackPanel footerControls=new StackPanel {Orientation=Orientation.Horizontal,
@@ -671,9 +671,14 @@ namespace LoveMyShelf {
         Dictionary<string,int> shuffledOrder;
         const string CollectionKey="@all-crops";
         const string UnfinishedKey="@unfinished-covers";
-        Album allCrops,unfinished;
+        // All files: every photo and video in the added folders and their subfolders (2026-11-28 user: "러브 마이셀프에
+        // 추가된 거 다 볼 수 있는 것도 그 추가해"). It works like "View with all subfolders at once" over every added folder.
+        const string EverythingKey="@everything";
+        Album allCrops,unfinished,everything;
         public bool ShowingAllCrops { get { return active==allCrops; } }
         bool ShowingUnfinished { get { return active==unfinished; } }
+        bool ShowingEverything { get { return active!=null && active.Source==null && active.Folder==EverythingKey; } }
+        static string EverythingName {get {return L.P("All files","전체 모음");}}
         // A tag's view: every original that carries the tag, from all folders (like the unfinished collection, they live in their own folders).
         internal const string TagKey="@tag:";
         bool ShowingTag {get {return active!=null && active.Source==null && active.Folder.StartsWith(TagKey,StringComparison.Ordinal);}}
@@ -685,6 +690,11 @@ namespace LoveMyShelf {
         bool ShowingScope {get {return active!=null && active.Source==null && active.Folder.StartsWith(ScopeKey,StringComparison.Ordinal);}}
         string ScopeFolder {get {return ShowingScope?active.Folder.Substring(ScopeKey.Length):null;}}
         static Album ScopeAlbum(string path) {return new Album(ScopeKey+path,FolderName(path));}
+        // A view gathered from whole folder trees, with the [All]/[Unfinished]/[Finished] filter: one folder with its
+        // subfolders, or All files (every added folder with its subfolders).
+        bool ShowingGathered {get {return ShowingScope || ShowingEverything;}}
+        // Is this file or folder inside what the gathered view shows?
+        bool InGathered(string path) {return ShowingScope?Renamer.IsAt(path,ScopeFolder):ShowingEverything && CanGatherFolder(path);}
         Button tagsButton;
         internal Preferences Settings { get { return settings; } }
         internal void RememberShareCovers(ShareCoverKind kind) {
@@ -796,8 +806,9 @@ namespace LoveMyShelf {
         }
         internal Album AllCropsAlbum {get {return allCrops;}}
         internal Album UnfinishedAlbum {get {return unfinished;}}
+        internal Album EverythingAlbum {get {return everything;}}
         int folderFilter;
-        bool ShowingPending { get { return ShowingUnfinished || (active!=null && (active.Source!=null || ShowingScope) && folderFilter==1); } }
+        bool ShowingPending { get { return ShowingUnfinished || (active!=null && (active.Source!=null || ShowingGathered) && folderFilter==1); } }
         int refreshVersion, skippedCount;
         readonly StackPanel tabs=new StackPanel { Orientation=Orientation.Horizontal };
         readonly StackPanel empty=new StackPanel { HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center };
@@ -821,6 +832,7 @@ namespace LoveMyShelf {
             if(!another)Task.Run(()=>MotionMaker.SweepPreviews()); // GIF preview files left behind by a sudden exit
             allCrops=new Album(CollectionKey,L.T("Cover collection"));
             unfinished=new Album(UnfinishedKey,L.T("Unfinished cover collection"));
+            everything=new Album(EverythingKey,EverythingName);
             this.moveToRecycleBin=moveToRecycleBin;
             UI.WindowSetup(this,"LoveMyShelf");
             Width=Math.Min(1120,SystemParameters.WorkArea.Width);Height=Math.Min(800,SystemParameters.WorkArea.Height); MinWidth=440; MinHeight=340;
@@ -828,9 +840,10 @@ namespace LoveMyShelf {
             var nav=UI.Bar(new Thickness(5,2,5,2));
             // The two collections sit in the middle of the bottom bar, so the folder tabs get the whole top bar
             // (two windows side by side on one monitor is the usual way to sort files).
+            everythingButton=UI.Btn(everything.Name,()=>Select(everything));
             allCropsButton=UI.Btn(allCrops.Name,()=>Select(allCrops));
             unfinishedButton=UI.Btn(unfinished.Name,()=>Select(unfinished));
-            unfinishedButton.Margin=new Thickness(4,0,0,0);
+            allCropsButton.Margin=unfinishedButton.Margin=new Thickness(4,0,0,0);
             var collections=new StackPanel {Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
             selectionToggle.Style=(Style)Application.Current.Resources["SelectionToggle"];
             selectionToggle.MinHeight=27;
@@ -838,14 +851,14 @@ namespace LoveMyShelf {
             var selectionCount=UI.Text("",12,true);
             selectionCount.Margin=new Thickness(2,0,4,0);
             collections.Children.Add(selectionToggle);collections.Children.Add(selectionCount);
-            collections.Children.Add(allCropsButton);collections.Children.Add(unfinishedButton);
+            collections.Children.Add(everythingButton);collections.Children.Add(allCropsButton);collections.Children.Add(unfinishedButton);
             tagsButton=UI.Btn(L.T("Tags"),()=>OpenTagMenu());tagsButton.Margin=new Thickness(4,0,0,0);
             collections.Children.Add(tagsButton);
             // A tag's view and a search (which also finds tags) show what the tags say right now.
             Action tagsChanged=()=>Dispatcher.BeginInvoke(new Action(()=>{if(ShowingTag || search.Text.Trim().Length>0)Refresh();}));
             Tags.Changed+=tagsChanged;Closed+=delegate {Tags.Changed-=tagsChanged;};
             // The two collections can't be hidden, so their right-click menu only opens them in a new window.
-            foreach(var pair in new[]{Tuple.Create(allCropsButton,CollectionKey),Tuple.Create(unfinishedButton,UnfinishedKey)}) {
+            foreach(var pair in new[]{Tuple.Create(everythingButton,EverythingKey),Tuple.Create(allCropsButton,CollectionKey),Tuple.Create(unfinishedButton,UnfinishedKey)}) {
                 string key=pair.Item2;
                 var openNew=new MenuItem();
                 openNew.Click+=delegate {OpenAnotherWindow(key);};
@@ -1013,7 +1026,7 @@ namespace LoveMyShelf {
             DockPanel.SetDock(footer,Dock.Bottom);root.Children.Add(footer);
             var coverFolderIcon=LineIcon("M 1.5,3.5 L 1.5,13.5 L 16.5,13.5 L 16.5,5.5 L 8.5,5.5 L 6.8,3.5 Z");
             // Labels shrink step by step only as far as the window needs, so nothing in the bottom bar overlaps:
-            // 1 Sort and Cover size become symbols, 2 the collections and filters drop the word "cover", 3 Open cover folder becomes an icon.
+            // 1 Sort and Cover size become symbols, 2 the collections and filters drop the word "cover", 3 Open cover folder becomes an icon, 4 All files becomes "All".
             updateFooter=delegate {
                 selectionCount.Text=SelectingByClick?L.PF("{0:N0} selected","{0:N0}개 골랐어요",selected.Count):"";
                 selectionCount.Visibility=SelectingByClick?Visibility.Visible:Visibility.Collapsed;
@@ -1021,9 +1034,11 @@ namespace LoveMyShelf {
                 string sortLabel=shuffledOrder!=null?L.T("Sort: shuffled"):L.F("Sort: {0}",SortName(settings.Sort));
                 var infinite=new Size(double.PositiveInfinity,double.PositiveInfinity);
                 double filterWidth=0,side=0;bool fits=false;
-                for(int level=0;level<=3 && !fits;level++) {
+                for(int level=0;level<=4 && !fits;level++) {
                     sortButton.Content=(level>=1?"⇅":sortLabel)+"  ▴";
                     FooterLabel(sizing,"Cover size","▦",level>=1);
+                    // Shortened only when nothing else is left to shorten: "All" alone looks like the [All] filter at the bottom left.
+                    everythingButton.Content=level>=4?L.P("All","전체"):EverythingName;
                     allCropsButton.Content=L.T(level>=2?"O set":"Cover collection");
                     unfinishedButton.Content=L.T(level>=2?"X set":"Unfinished cover collection");
                     tagsButton.Content=level>=2?"#":L.T("Tags");
@@ -1047,6 +1062,7 @@ namespace LoveMyShelf {
                 count.Visibility=room>=count.DesiredSize.Width || room>=160?Visibility.Visible:Visibility.Collapsed;
                 ShowRangeHint();
                 sortButton.ToolTip=L.T("Sort");AutomationProperties.SetName(sortButton,L.T("Sort"));
+                everythingButton.ToolTip=EverythingName;AutomationProperties.SetName(everythingButton,EverythingName);
                 allCropsButton.ToolTip=L.T("Cover collection");AutomationProperties.SetName(allCropsButton,L.T("Cover collection"));
                 unfinishedButton.ToolTip=L.T("Unfinished cover collection");AutomationProperties.SetName(unfinishedButton,L.T("Unfinished cover collection"));
                 openCoverFolder.ToolTip=L.T("Open cover folder");AutomationProperties.SetName(openCoverFolder,L.T("Open cover folder"));
@@ -1196,7 +1212,7 @@ namespace LoveMyShelf {
                 searchButton.ToolTip=L.T("Search names")+" (Ctrl+F)";AutomationProperties.SetName(searchButton,L.T("Search names"));
                 openCoverFolder.Content=L.T("Open cover folder");
                 selectionToggle.Content=L.P("Select","선택하기");
-                allCropsButton.Content=L.T("Cover collection");unfinishedButton.Content=L.T("Unfinished cover collection");
+                everythingButton.Content=EverythingName;allCropsButton.Content=L.T("Cover collection");unfinishedButton.Content=L.T("Unfinished cover collection");
                 var labels=new[]{"All","Unfinished","Finished"};
                 var names=new[]{"All items","Only files without a cover","Only files with a cover"};
                 for(int i=0;i<filterButtons.Length;i++) {
@@ -1271,7 +1287,7 @@ namespace LoveMyShelf {
             };
             var albums=store.VisibleAlbums(); string lastFile=Path.Combine(store.Root,"last.txt");
             string last=File.Exists(lastFile)?File.ReadAllText(lastFile):"";
-            var initial=last==CollectionKey?allCrops:last==UnfinishedKey?unfinished:
+            var initial=last==CollectionKey?allCrops:last==UnfinishedKey?unfinished:last==EverythingKey?everything:
                 last.StartsWith(ScopeKey,StringComparison.Ordinal) && CanGatherFolder(last.Substring(ScopeKey.Length))?ScopeAlbum(last.Substring(ScopeKey.Length)):
                 last.StartsWith(TagKey,StringComparison.Ordinal) && last.Length>TagKey.Length?TagAlbum(last.Substring(TagKey.Length)):(albums.FirstOrDefault(a=>Path.GetFileName(a.Folder)==last)??albums.FirstOrDefault()??
                 allCrops);
@@ -1279,7 +1295,7 @@ namespace LoveMyShelf {
             Loaded+=delegate {
                 if(active!=null)return;
                 // A window opened with "Open in new window" starts on that folder.
-                Album start=startFolder==null?null:startFolder==CollectionKey?allCrops:startFolder==UnfinishedKey?unfinished:
+                Album start=startFolder==null?null:startFolder==CollectionKey?allCrops:startFolder==UnfinishedKey?unfinished:startFolder==EverythingKey?everything:
                     startFolder.StartsWith(ScopeKey,StringComparison.Ordinal) && CanGatherFolder(startFolder.Substring(ScopeKey.Length))?ScopeAlbum(startFolder.Substring(ScopeKey.Length)):
                     startFolder.StartsWith(TagKey,StringComparison.Ordinal) && startFolder.Length>TagKey.Length?TagAlbum(startFolder.Substring(TagKey.Length)):
                     store.Albums().FirstOrDefault(a=>a.Source!=null && String.Equals(a.Folder,startFolder,StringComparison.OrdinalIgnoreCase));
@@ -1426,9 +1442,9 @@ namespace LoveMyShelf {
             Application.Current.Shutdown();
         }
         void ChangeFolderFilter(int choice) {
-            if(active==null || (active.Source==null && !ShowingScope) || folderFilter==choice)return;
+            if(active==null || (active.Source==null && !ShowingGathered) || folderFilter==choice)return;
             folderFilters[active.Folder]=folderFilter=choice;
-            shuffledOrder=null;Refresh(ShowingScope);
+            shuffledOrder=null;Refresh(ShowingGathered);
         }
         // The width a row of buttons needs right now. Each child is measured on its own: a panel keeps its old
         // size until the next layout pass, even after a button's label changed.
@@ -1556,13 +1572,15 @@ namespace LoveMyShelf {
             if(updateTopBar!=null)updateTopBar(); // the [Type] button: hidden in Similar photos, back to "Type" in a new place
             BuildPath();
             TreeSyncSoon();
+            UI.Use(everythingButton,Control.ForegroundProperty,ShowingEverything?"Accent":"Text");
+            UI.Use(everythingButton,Control.BorderBrushProperty,ShowingEverything?"Accent":"Line");
             UI.Use(allCropsButton,Control.ForegroundProperty,ShowingAllCrops?"Accent":"Text");
             UI.Use(allCropsButton,Control.BorderBrushProperty,ShowingAllCrops?"Accent":"Line");
             UI.Use(unfinishedButton,Control.ForegroundProperty,ShowingUnfinished?"Accent":"Text");
             UI.Use(unfinishedButton,Control.BorderBrushProperty,ShowingUnfinished?"Accent":"Line");
             UI.Use(tagsButton,Control.ForegroundProperty,ShowingTag?"Accent":"Text");
             UI.Use(tagsButton,Control.BorderBrushProperty,ShowingTag?"Accent":"Line");
-            filter.Visibility=active.Source!=null || ShowingScope || ShowingUnfinished?Visibility.Visible:Visibility.Collapsed;
+            filter.Visibility=active.Source!=null || ShowingGathered || ShowingUnfinished?Visibility.Visible:Visibility.Collapsed;
             ShowSimilarBar();
             ShowUncoveredBar();
             if(updateFooter!=null)updateFooter();
@@ -1602,7 +1620,7 @@ namespace LoveMyShelf {
                 if(key.StartsWith("@"+TagKey,StringComparison.Ordinal))Select(TagAlbum(key.Substring(1+TagKey.Length)));
                 else if(key.StartsWith("@"+ScopeKey,StringComparison.Ordinal))Select(ScopeAlbum(key.Substring(1+ScopeKey.Length)));
                 else if(key=="@"+SimilarKey)Select(SimilarAlbum);
-                else if(key.StartsWith("@"))Select(key.Substring(1)==UnfinishedKey?unfinished:allCrops);
+                else if(key.StartsWith("@"))Select(key.Substring(1)==UnfinishedKey?unfinished:key.Substring(1)==EverythingKey?everything:allCrops);
                 else if(Directory.Exists(key))NavigateTo(key);
             } finally {historyMove=false;historyFormats=null;}
         }
@@ -1643,6 +1661,7 @@ namespace LoveMyShelf {
                 string rest=path.Substring(named.Length).Trim('\\');
                 if(rest.Length==0 || String.Equals(rest,allCrops.Name,StringComparison.OrdinalIgnoreCase)){Select(allCrops);return;}
                 if(String.Equals(rest,unfinished.Name,StringComparison.OrdinalIgnoreCase)){Select(unfinished);return;}
+                if(String.Equals(rest,everything.Name,StringComparison.OrdinalIgnoreCase)){Select(everything);return;}
             }
             try {
                 if(Directory.Exists(path)){NavigateTo(path);return;}
@@ -1683,7 +1702,7 @@ namespace LoveMyShelf {
             try {store.OpenFolder(path);} catch(Exception ex) {UI.Error(this,ex);return;}
             BuildTabs();if(tree!=null && treePanel.Visibility==Visibility.Visible){tree.Build();tree.UnfoldShelfFolder(path);TreeSyncSoon();}
             foreach(var other in Application.Current.Windows.OfType<GalleryWindow>().Where(w=>w!=this))other.FoldersChanged();
-            if(ShowingUnfinished || ShowingScope)Refresh();
+            if(ShowingUnfinished || ShowingGathered)Refresh();
             else if(photos.Count==0 && active!=null && active.Source==null)ShowPhotos();
         }
         internal void RemoveFromShelf(string path) {
@@ -1692,7 +1711,7 @@ namespace LoveMyShelf {
             if(trail.Count>0 && trail[0].Folder==album.Folder)Select(allCrops);else BuildTabs();
             if(tree!=null && treePanel.Visibility==Visibility.Visible){tree.Build();TreeSyncSoon();}
             foreach(var other in Application.Current.Windows.OfType<GalleryWindow>().Where(w=>w!=this))other.FoldersChanged();
-            if(ShowingUnfinished || ShowingScope)Refresh();
+            if(ShowingUnfinished || ShowingGathered)Refresh();
         }
         void ReorderShelf(string path,Album place) {
             var albums=store.VisibleAlbums();
@@ -1707,7 +1726,7 @@ namespace LoveMyShelf {
         internal void GatherFolder(string path) {
             if(CanGatherFolder(path))Select(ScopeAlbum(path));
         }
-        void FoldersChanged() {BuildTabs();if(tree!=null && treePanel.Visibility==Visibility.Visible){tree.Build();TreeSyncSoon();}if(ShowingUnfinished || ShowingScope)Refresh();}
+        void FoldersChanged() {BuildTabs();if(tree!=null && treePanel.Visibility==Visibility.Visible){tree.Build();TreeSyncSoon();}if(ShowingUnfinished || ShowingGathered)Refresh();}
         FolderPane folderPane;
         DockPanel folderArea;
         internal void PlaceFolderPane() {
@@ -1875,7 +1894,7 @@ namespace LoveMyShelf {
                             else {
                                 tabs.Children.Remove(button);
                                 // The folders inside it may leave too, unless another added folder still holds them.
-                                if(ShowingUnfinished || ShowingScope)Refresh();
+                                if(ShowingUnfinished || ShowingGathered)Refresh();
                             }
                         }
                         catch(Exception ex){UI.Error(this,ex);}
@@ -1902,7 +1921,7 @@ namespace LoveMyShelf {
                 item.Click+=delegate {Select(album);};
                 menu.Items.Add(item);
             };
-            add(allCrops);add(unfinished);menu.Items.Add(new Separator());
+            add(everything);add(allCrops);add(unfinished);menu.Items.Add(new Separator());
             foreach(var album in store.VisibleAlbums())add(album);
             menu.IsOpen=true;
             return menu;
@@ -2006,7 +2025,8 @@ namespace LoveMyShelf {
                 bool collection=ShowingAllCrops,pending=ShowingUnfinished;
                 allCrops=new Album(CollectionKey,L.T("Cover collection"));
                 unfinished=new Album(UnfinishedKey,L.T("Unfinished cover collection"));
-                if(collection)active=allCrops;else if(pending)active=unfinished;
+                bool all=ShowingEverything;everything=new Album(EverythingKey,EverythingName);
+                if(collection)active=allCrops;else if(pending)active=unfinished;else if(all)active=everything;
             }
             if(changedSort)shuffledOrder=null;
             if(changedSort || changedLanguage)Select(active);
@@ -2025,10 +2045,10 @@ namespace LoveMyShelf {
         CancellationTokenSource collectionScan;
         List<Photo> scopePhotos;
         async void Refresh(bool reuseScope=false) {
-            if(reuseScope && ShowingScope && scopePhotos==null && collectionScan!=null)return;
+            if(reuseScope && ShowingGathered && scopePhotos==null && collectionScan!=null)return;
             int version=++refreshVersion;
             if(collectionScan!=null){collectionScan.Cancel();collectionScan=null;}
-            if(!reuseScope || !ShowingScope)scopePhotos=null;
+            if(!reuseScope || !ShowingGathered)scopePhotos=null;
             int skipped=0; folderUnavailable=false;
             var folders=new List<Tuple<string,int>>();
             try {
@@ -2039,36 +2059,36 @@ namespace LoveMyShelf {
                     if(version!=refreshVersion) return;
                     similarShown=built;
                     photos=PadSimilar(Math.Max(2,columns));
-                } else if(ShowingScope && scopePhotos!=null) {
+                } else if(ShowingGathered && scopePhotos!=null) {
                     skipped=skippedCount;photos=FilterScopePhotos();
-                } else if(ShowingAllCrops || ShowingUnfinished || ShowingTag || ShowingScope) {
-                    bool pending=ShowingUnfinished;
+                } else if(ShowingAllCrops || ShowingUnfinished || ShowingTag || ShowingGathered) {
+                    bool pending=ShowingUnfinished,gathered=ShowingGathered,everyFolder=ShowingEverything;
                     string scope=ScopeFolder;
                     var tag=ShowingTag?ShownTags:null;
                     photos=new List<Photo>(); subfolders=new List<Tuple<string,int>>();LayoutRows();
                     canShuffle=false;
-                    emptyTitle.Text=L.T(tag!=null || scope!=null?"Loading…":"Loading covers…");emptyHelp.Text="";empty.Visibility=Visibility.Visible;
+                    emptyTitle.Text=L.T(tag!=null || gathered?"Loading…":"Loading covers…");emptyHelp.Text="";empty.Visibility=Visibility.Visible;
                     emptyAction.Visibility=Visibility.Collapsed;
                     count.Text="";count.ToolTip=null;
                     var sort=settings.Sort;
                     bool descending=settings.Descending;
                     // Reading every folder inside can take a while: the count keeps moving, and leaving stops it.
-                    var scan=pending || scope!=null?CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token):null;
+                    var scan=pending || gathered?CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token):null;
                     if(scan!=null)collectionScan=scan;
                     var scanToken=scan==null?CancellationToken.None:scan.Token;
                     Action<int> foundSoFar=n=>Dispatcher.BeginInvoke(new Action(()=>{
                         if(version==refreshVersion && collectionScan==scan)
-                            emptyHelp.Text=L.F(scope!=null?"{0:N0} files found. Still looking.":"{0:N0} files without a cover found. Still looking.",n);
+                            emptyHelp.Text=L.F(gathered?"{0:N0} files found. Still looking.":"{0:N0} files without a cover found. Still looking.",n);
                     }));
                     List<Photo> saved;
                     try {
                         if(pending && UncoveredRangeNow==UncoveredRange.Computer)
                             saved=await UncoveredOnComputer(scanToken,sort,descending,foundSoFar,n=>skipped=n);
                         else saved=await Task.Run(()=>{
-                            if(scope!=null) {
-                                var gathered=store.FolderTreePhotos(scope,out skipped,scanToken,foundSoFar);
+                            if(gathered) {
+                                var all=everyFolder?store.AddedFolderPhotos(out skipped,scanToken,foundSoFar):store.FolderTreePhotos(scope,out skipped,scanToken,foundSoFar);
                                 scanToken.ThrowIfCancellationRequested();
-                                return GalleryStore.SortCoverFamilies(gathered,sort,descending);
+                                return GalleryStore.SortCoverFamilies(all,sort,descending);
                             }
                             if(pending)return GalleryStore.SortPhotos(store.UnfinishedCovers(out skipped,scanToken,foundSoFar),sort,descending);
                             return tag!=null?store.Tagged(tag,out skipped,sort,descending):store.AllCrops(out skipped,sort,descending);
@@ -2080,7 +2100,7 @@ namespace LoveMyShelf {
                         }
                     }
                     if(version!=refreshVersion) return;
-                    if(scope!=null){scopePhotos=saved;photos=FilterScopePhotos();}
+                    if(gathered){scopePhotos=saved;photos=FilterScopePhotos();}
                     else photos=WithoutPending(saved);
                 } else {
                     // A folder with thousands of files is read off the UI thread so the window never freezes.
@@ -2149,18 +2169,22 @@ namespace LoveMyShelf {
             if(ShowingSimilar){SimilarEmptyNote();return;}
             if(FormatEmpty){ShowFormatEmpty();empty.Visibility=Visibility.Visible;return;}
             bool pending=ShowingPending,searching=search.Text.Trim().Length>0,foldedAway=FoldersFoldedAway;
-            bool coversOnly=ShowingAllCrops || ((active.Source!=null || ShowingScope) && folderFilter==2);
+            bool coversOnly=ShowingAllCrops || ((active.Source!=null || ShowingGathered) && folderFilter==2);
             string source=active.Source??ScopeFolder;
             bool driveAway=folderUnavailable && source!=null && DriveLinks.DriveAway(source);
             emptyTitle.Text=driveAway?L.T("This folder's drive isn't connected"):folderUnavailable?L.T("This folder could not be opened"):
+                ShowingEverything && !searching && scopePhotos!=null && scopePhotos.Count==0?L.P("No photos or videos in the folders you added","추가한 폴더에 사진이나 영상이 없어요"):
                 L.T(searching?"No search results":ShowingScope && scopePhotos!=null && scopePhotos.Count==0?"No photos or videos in this folder or its subfolders.":ShowingTag?"No files with this tag can be shown":pending?"Every file has a cover":coversOnly?"No covers yet":"No photos or videos in this folder");
             emptyHelp.Text=driveAway && !ShowingScope?L.T("Connect the drive again and this folder comes back by itself, together with its covers. It's fine even if the drive letter changes."):
                 folderUnavailable?L.T("Check that the folder is still in its place, then press F5. If you unplugged a phone or a USB drive, connect it again."):
+                ShowingEverything && !searching && !(folderFilter!=0 && scopePhotos!=null && scopePhotos.Count>0)?
+                    L.P("Every photo and video in the folders you added to LoveMyShelf and their subfolders gathers here, with a cover or not.",
+                        "LoveMyShelf에 추가한 폴더와 그 하위 폴더의 사진·영상이 표지가 있든 없든 모두 여기 모여요."):
                 L.T(searching?"Search with another name, or clear the search box.":
                     ShowingTag?"Files on a drive that isn't connected come back when the drive is connected again. To put this tag on a file, right-click the file and click [Tags…].":
                     ShowingUnfinished && UncoveredRangeNow==UncoveredRange.Computer?"Photos and videos on this computer that have no cover yet gather here.":
                     ShowingUnfinished?"Photos and videos that have no cover yet, from the folders you added to LoveMyShelf and their subfolders, gather here.":
-                    ShowingScope?(folderFilter!=0 && scopePhotos!=null && scopePhotos.Count>0?"Click [All] at the bottom left to see everything.":""):
+                    ShowingGathered?(folderFilter!=0 && scopePhotos!=null && scopePhotos.Count>0?"Click [All] at the bottom left to see everything.":""):
                     pending?"Click [All] at the bottom left to see everything.":
                     coversOnly?"Open a folder and make a cover, and it gathers here.":"Choose another folder, or put photos or videos in this folder and press F5.");
             // Nothing added yet: point to the folder tree, where folders are added (and open it).
@@ -2666,7 +2690,7 @@ namespace LoveMyShelf {
             } catch(Exception ex){Notify(L.T("Couldn’t change the cover order"),ex.Message,null,NoticeKind.Warning);}
         }
         void ApplyCoverOrder(Photo moved) {
-            if(ShowingScope && Renamer.IsAt(moved.Original,ScopeFolder)){ReloadKeepingPlace();return;}
+            if(InGathered(moved.Original)){ReloadKeepingPlace();return;}
             if(RefreshHiddenCover(moved))return;
             if(rows==null || active==null || photos.Count==0)return;
             string family=GalleryStore.CoverFamily(moved);
@@ -2812,7 +2836,7 @@ namespace LoveMyShelf {
                     L.T("This cover couldn't be saved where the original is, so it was saved in the cover folder. This can happen with phones and some cloud folders."),
                     null,NoticeKind.Warning);
             int index=photos.FindIndex(p=>p!=null && p.Folder==photo.Folder);
-            if(ShowingScope && Renamer.IsAt(updated.Original,ScopeFolder) && (added || folderFilter!=0 || index<0))ReloadKeepingPlace();
+            if(InGathered(updated.Original) && (added || folderFilter!=0 || index<0))ReloadKeepingPlace();
             else if(index>=0)UpdatePhoto(index,updated);
             else if(!RefreshHiddenCover(updated) && added)InsertCover(updated);
             return updated;
@@ -3053,7 +3077,7 @@ namespace LoveMyShelf {
             if(chosen.Count==0)return;
             var pending=new PendingCovers {Covers=chosen};
             pendingDeletes.Add(pending);
-            if(ShowingScope)Refresh(true);else ShowWithoutPending();
+            if(ShowingGathered)Refresh(true);else ShowWithoutPending();
             var toast=new UpscaleToast(ActiveAppWindow(),
                 chosen.Count==1?L.T("Moved the cover to the Recycle Bin"):L.F("Moved {0:N0} covers to the Recycle Bin",chosen.Count),
                 L.P("[Undo] within 3 seconds puts it back. The original is still there.","3초 안에 [되돌리기]를 누르면 돌아와요. 원본은 그대로 있어요."),
@@ -3095,7 +3119,7 @@ namespace LoveMyShelf {
                         reload=true;
                 } catch(Exception) {}
             }
-            if(open && ShowingScope) {
+            if(open && ShowingGathered) {
                 var album=active;
                 Dispatcher.BeginInvoke(new Action(()=>{if(active==album)ReloadKeepingPlace();}),DispatcherPriority.Background);
             } else if(open && reload)ReloadKeepingPlace();
@@ -3187,7 +3211,7 @@ namespace LoveMyShelf {
                     // Operate only on the entry in the displayed folder, even if the viewer
                     // has previously located a same-named original somewhere else.
                     string source=active.Source;
-                    if(ShowingUnfinished || ShowingTag || ShowingScope) {
+                    if(ShowingUnfinished || ShowingTag || ShowingGathered) {
                         // The tile may come from a folder inside an added one: its own record says where it lives.
                         source=GalleryStore.SourceOfRecords(Path.GetDirectoryName(photo.Folder));
                         if(source==null)continue;
@@ -3249,7 +3273,7 @@ namespace LoveMyShelf {
             LayoutRows(reflow,first);
         }
         // A file was added next to the shown ones (a smaller copy of a moving picture): show it, keeping the place.
-        internal void ReloadAfterChange() {if(active!=null && (active.Source!=null || ShowingScope))ReloadKeepingPlace();}
+        internal void ReloadAfterChange() {if(active!=null && (active.Source!=null || ShowingGathered))ReloadKeepingPlace();}
         void ReloadKeepingPlace() {
             if(lifetime.IsCancellationRequested)return;
             pendingReflow=CaptureReflow();Refresh();
@@ -3296,7 +3320,7 @@ namespace LoveMyShelf {
                     String.Equals(GalleryStore.RecordBase(p),recordBase,StringComparison.OrdinalIgnoreCase)){last=i;family.Add(p);}
             }
             if(last<0)return; // that original isn't shown here; the cover appears when the view is loaded again
-            if(active.Source!=null || ShowingUnfinished || ShowingTag || ShowingScope)cover.LeadFolder=photos[last].LeadFolder??photos[last].Folder;
+            if(active.Source!=null || ShowingUnfinished || ShowingTag || ShowingGathered)cover.LeadFolder=photos[last].LeadFolder??photos[last].Folder;
             var order=GalleryStore.InCoverOrder(family.Concat(new[]{cover}));
             int at=order.IndexOf(cover);
             int place=at+1<order.Count?photos.IndexOf(order[at+1]):last+1;
@@ -3456,7 +3480,8 @@ namespace LoveMyShelf {
                     bool collection=ShowingAllCrops,pending=ShowingUnfinished;
                     allCrops=new Album(CollectionKey,L.T("Cover collection"));
                     unfinished=new Album(UnfinishedKey,L.T("Unfinished cover collection"));
-                    if(collection)active=allCrops;else if(pending)active=unfinished;
+                    bool all=ShowingEverything;everything=new Album(EverythingKey,EverythingName);
+                    if(collection)active=allCrops;else if(pending)active=unfinished;else if(all)active=everything;
                 }
                 if(sortChanged)shuffledOrder=null;
                 if(sortChanged || languageChanged)Select(active);
@@ -4015,11 +4040,11 @@ namespace LoveMyShelf {
         static readonly HashSet<string> cutFolders=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         static void ShowCutLookEverywhere() {foreach(var w in Application.Current.Windows.OfType<GalleryWindow>())w.ShowCutLook();}
         internal string OriginalForTransfer(Photo photo) {
-            if(!ShowingScope)return photo.Original;
+            if(!ShowingGathered)return photo.Original;
             // The viewer may have resolved another path. Transfers use the entry in the gathered folder.
             try {
                 string source=GalleryStore.SourceOfRecords(Path.GetDirectoryName(photo.Folder));
-                return Renamer.IsAt(source,ScopeFolder)?Path.Combine(source,Path.GetFileName(photo.Name)):null;
+                return InGathered(source)?Path.Combine(source,Path.GetFileName(photo.Name)):null;
             } catch(IOException) {return null;} catch(UnauthorizedAccessException) {return null;}
         }
         // The files of these tiles: originals in a folder, the cover files in Cover collection.
@@ -4260,6 +4285,14 @@ namespace LoveMyShelf {
             path.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty,"Text");
             return path;
         }
+        // In All files: which added folder a file is in, and where inside it ("Memes › 2024").
+        string AddedFolderPlace(string folder) {
+            if(String.IsNullOrEmpty(folder))return "";
+            var album=store.VisibleAlbums().Where(a=>Renamer.IsAt(folder,a.Source)).OrderByDescending(a=>a.Source.Length).FirstOrDefault();
+            if(album==null)return folder;
+            string top=album.Source.TrimEnd('\\');
+            return ShellPlaces.Same(folder,top)?album.Name:album.Name+" › "+folder.Substring(top.Length+1).Replace("\\"," › ");
+        }
         internal void TrackTile(Button tile,Photo photo) {
             shownTiles[photo.Folder]=tile;
             if(cutFolders.Contains(photo.Folder))tile.Opacity=0.45;
@@ -4271,6 +4304,7 @@ namespace LoveMyShelf {
                         Renamer.IsAt(folder,top)?folder.Substring(top.Length+1):folder;
                     ShowNameSoon(tile,photo.Name+Environment.NewLine+relative,true);
                 }
+                else if(ShowingEverything)ShowNameSoon(tile,photo.Name+Environment.NewLine+AddedFolderPlace(Path.GetDirectoryName(photo.Original)),true);
                 else if(!(settings.TileNames==3 && wholeNamesFit))ShowNameSoon(tile,photo.Name); // already written in full under the tile
                 CoverSibling mark;LightCoverFamily(coverMarks.TryGetValue(photo.Folder,out mark)?mark.Family:null);
             };
@@ -4661,7 +4695,7 @@ namespace LoveMyShelf {
             try {
                 string newPath=await Task.Run(()=>Renamer.Rename(store,photo,newName));
                 if(lifetime.IsCancellationRequested)return;
-                if(ShowingScope && Renamer.IsAt(newPath,ScopeFolder))ReloadKeepingPlace();
+                if(InGathered(newPath))ReloadKeepingPlace();
                 else for(int i=0;i<photos.Count;i++) {
                     var p=photos[i];
                     if(p==null || !String.Equals(Path.GetDirectoryName(p.Folder),albumFolder,StringComparison.OrdinalIgnoreCase) ||
@@ -4788,7 +4822,7 @@ namespace LoveMyShelf {
         void ReplaceShown(Photo updated) {
             int index=photos.FindIndex(p=>p!=null && String.Equals(p.Folder,updated.Folder,StringComparison.OrdinalIgnoreCase));
             if(index>=0 && rows!=null)UpdatePhoto(index,updated);
-            else if(ShowingScope && Renamer.IsAt(updated.Original,ScopeFolder))ReloadKeepingPlace();
+            else if(InGathered(updated.Original))ReloadKeepingPlace();
             else RefreshHiddenCover(updated);
             if(CoverReplaced!=null)CoverReplaced(updated);
         }
@@ -4909,8 +4943,7 @@ namespace LoveMyShelf {
             var folders=paths.Select(p=>Path.GetDirectoryName(p)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             foreach(var window in Application.Current.Windows.OfType<GalleryWindow>().ToList()) {
                 if(window.active==null)continue;
-                string scope=window.ScopeFolder;
-                if(folders.Any(f=>scope!=null?Renamer.IsAt(f,scope):ShellPlaces.Same(f,window.active.Source)))window.ReloadKeepingPlace();
+                if(folders.Any(f=>window.ShowingGathered?window.InGathered(f):ShellPlaces.Same(f,window.active.Source)))window.ReloadKeepingPlace();
             }
         }
         internal async void OpenInDefaultPlayer(Photo photo) {

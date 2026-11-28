@@ -12,8 +12,17 @@
      write so the whole page reads easily from top to bottom. -->
 <notes>
   <release version="1.1.2"
-    summaryKo="[새 파일로 저장]으로 만든 파일을 원본 옆이 아니라 정한 폴더 한 곳에 모을 수 있어요."
-    summaryEn="Files made with [Save as new file] can now gather in one folder you choose instead of next to the original.">
+    summaryKo="아래쪽 가운데의 [전체 모음]에서 추가한 폴더의 사진·영상을 한 번에 볼 수 있어요. [새 파일로 저장]으로 만든 파일은 정한 폴더 한 곳에 모을 수 있어요."
+    summaryEn="[All files] at the bottom middle shows every photo and video in the folders you added at once. Files made with [Save as new file] can gather in one folder you choose.">
+    <item group="new" icon="image" star="yes"
+      titleKo="추가한 폴더를 한 번에 보는 전체 모음"
+      titleEn="All files: every added folder at once"
+      textKo="아래쪽 가운데에 [전체 모음]이 생겼어요. LoveMyShelf에 추가한 폴더와 그 하위 폴더의 사진·영상을 표지가 있든 없든 모두 한 화면에 모아 보여 줘요. 왼쪽 아래의 [전체], [표지 X], [표지 O]로 다시 나눠 볼 수 있고, 칸에 마우스를 올리면 어느 폴더에 있는지 나와요. 왼쪽 폴더 트리의 LoveMyShelf 아래에도 있어요."
+      textEn="[All files] is new at the bottom middle. It shows every photo and video in the folders you added to LoveMyShelf and their subfolders on one screen, with a cover or not. [All], [Unfinished] and [Finished] at the bottom left narrow it down, and pointing at a tile shows which folder it is in. It is also under LoveMyShelf in the folder tree on the left."
+      boldKo="[전체 모음]|표지가 있든 없든 모두"
+      boldEn="[All files]|with a cover or not"
+      tryKo="[전체 모음]을 누르고 왼쪽 아래 [표지 X]를 눌러 보세요. 아직 표지가 없는 파일만 남아요."
+      tryEn="Click [All files], then [Unfinished] at the bottom left: only the files without a cover stay."/>
     <item group="new" icon="folder"
       titleKo="새 파일로 저장한 파일을 한 폴더에 모으기"
       titleEn="Gather files from Save as new file in one folder"
