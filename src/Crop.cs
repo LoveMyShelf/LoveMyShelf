@@ -542,8 +542,8 @@ namespace LoveMyShelf {
             saveNewButton=UI.Btn(L.P("Save as new file","새 파일로 저장"),SaveAsNewFile);
             saveNewButton.Margin=new Thickness(0,0,5,2);
             saveNewButton.Visibility=Visibility.Collapsed;
-            saveNewButton.ToolTip=L.P("Saves the cropped, adjusted, erased and drawn picture as a new file next to the original, and shows it in the folder. The original stays as it is.",
-                "자르고 보정하고 지우고 그린 모습을 원본 옆에 새 파일(예: 이름_편집.jpg)로 저장하고 폴더에서 바로 보여 줘요. 원본은 그대로예요.");
+            saveNewButton.ToolTip=L.P("Saves the cropped, adjusted, erased and drawn picture as a new file (like name_edited.jpg). It goes next to the original at first; in Guide & Options → Saving covers you can gather new files in one folder instead. The original stays as it is.",
+                "자르고 보정하고 지우고 그린 모습을 새 파일(예: 이름_편집.jpg)로 저장해요. 처음에는 원본 옆에 저장하고, 설명서 겸 옵션의 [표지 저장하기]에서 한 폴더에 모으게 바꿀 수 있어요. 원본은 그대로예요.");
             motionButton=UI.Btn(L.T("Make GIF cover"),MakeMotion);motionButton.Margin=new Thickness(0,0,5,2);
             motionButton.Visibility=Visibility.Collapsed;motionButton.ToolTip=L.T("Saves the JPG cover and also makes a moving GIF cover around this scene.");
             var cancel=UI.Btn(L.T("Cancel"),()=>{

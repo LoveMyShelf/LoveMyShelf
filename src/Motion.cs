@@ -572,8 +572,8 @@ namespace LoveMyShelf {
             saveNew=UI.Btn(L.P("Save as new file","새 파일로 저장"),SaveAsNewFile);
             saveNew.Margin=new Thickness(0,0,6,2);
             saveNew.Visibility=Visibility.Collapsed;
-            saveNew.ToolTip=L.P("Saves it as a new file next to the original (like name_편집.gif), in the background: this window closes at once. The original stays as it is.",
-                "원본 옆에 새 파일(예: 이름_편집.gif)로 저장해요. 저장은 뒤에서 하고 이 창은 바로 닫혀요. 원본은 그대로예요.");
+            saveNew.ToolTip=L.P("Saves it as a new file (like name_edited.gif), in the background: this window closes at once. It goes next to the original at first; in Guide & Options → Saving covers you can gather new files in one folder instead. The original stays as it is.",
+                "새 파일(예: 이름_편집.gif)로 저장해요. 저장은 뒤에서 하고 이 창은 바로 닫혀요. 처음에는 원본 옆에 저장하고, 설명서 겸 옵션의 [표지 저장하기]에서 한 폴더에 모으게 바꿀 수 있어요. 원본은 그대로예요.");
             var cancel=UI.Btn(L.T("Cancel"),()=>{
                 if(saveNewWork!=null){saveNewWork.Cancel();return;}
                 DialogResult=false;
@@ -585,8 +585,8 @@ namespace LoveMyShelf {
             if(replacing) {
                 make.ToolTip=L.P("Makes the GIF cover again with these choices and puts it in place of the one you have now (the old file goes to the Recycle Bin).",
                     "지금 고른 대로 GIF 표지를 다시 만들어 지금 GIF 표지와 바꿔요. 옛 파일은 휴지통으로 가요.");
-                saveNew.ToolTip=L.P("Leaves the GIF cover you have now as it is, and saves this as a new file next to the original (like name_편집.gif), in the background.",
-                    "지금 GIF 표지는 그대로 두고, 원본 옆에 새 파일(예: 이름_편집.gif)로 저장해요. 저장은 뒤에서 하고 이 창은 바로 닫혀요.");
+                saveNew.ToolTip=L.P("Leaves the GIF cover you have now as it is, and saves this as a new file (like name_edited.gif), in the background. It goes next to the original at first; in Guide & Options → Saving covers you can gather new files in one folder instead.",
+                    "지금 GIF 표지는 그대로 두고 새 파일(예: 이름_편집.gif)로 저장해요. 저장은 뒤에서 하고 이 창은 바로 닫혀요. 처음에는 원본 옆에 저장하고, 설명서 겸 옵션의 [표지 저장하기]에서 한 폴더에 모으게 바꿀 수 있어요.");
             }
             foreach(var button in new[]{saveNew,cancel,make}){button.FontSize=14;button.MinHeight=32;}
             actions.Children.Add(saveNew);actions.Children.Add(cancel);actions.Children.Add(make);
@@ -2702,12 +2702,12 @@ namespace LoveMyShelf {
             } finally {File.Delete(part);}
         }
 
-        // Saves the edited moving picture as a standalone new file beside the original ("name_편집.gif", " (2)" on collision).
-        // Never overwrites the original or any existing file.
+        // Saves the edited moving picture as a standalone new file beside the original ("name_편집.gif", " (2)" on collision),
+        // or in intoDirectory when the person chose one folder for new files. Never overwrites the original or any existing file.
         internal static string SaveEditedCopy(MotionSource source,MotionRequest request,CancellationToken token,
-            string fallbackDirectory=null,Action<double> progress=null) {
+            string fallbackDirectory=null,Action<double> progress=null,string intoDirectory=null) {
             if(source==null || String.IsNullOrEmpty(source.Path))throw new ArgumentException("source");
-            string directory=Path.GetDirectoryName(source.Path);
+            string directory=String.IsNullOrEmpty(intoDirectory)?Path.GetDirectoryName(source.Path):intoDirectory;
             if(String.IsNullOrEmpty(directory))directory=fallbackDirectory;
             if(String.IsNullOrEmpty(directory))throw new InvalidOperationException(L.T("The source folder could not be found."));
             string stem=SharedCoverFiles.EditedStem(source.Path);

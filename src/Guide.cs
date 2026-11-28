@@ -757,6 +757,7 @@ namespace LoveMyShelf {
                     string now=value>=0 && value<setting.Choices.Length?setting.Choices[value].Title:setting.Custom!=null?setting.Custom(prefs):"";
                     if(setting.Id=="folder")now=String.IsNullOrEmpty(prefs.CoverDirectory)?T("Not chosen yet","아직 정하지 않았어요"):prefs.CoverDirectory;
                     if(setting.Id=="capture")now=prefs.CaptureFolder;
+                    if(setting.Id=="newFile" && prefs.EditedGather)now+=" · "+prefs.EditedFolder;
                     var current=UI.Text(T("Now: ","지금: ")+now,13);current.TextWrapping=TextWrapping.Wrap;
                     current.SetResourceReference(TextBlock.ForegroundProperty,"Accent");current.Margin=new Thickness(0,2,0,0);
                     text.Children.Add(current);row.Children.Add(text);
@@ -822,6 +823,38 @@ namespace LoveMyShelf {
                 var reset=UI.Btn(T("Back to the default folder","기본 폴더로 되돌리기"),()=>use(""));
                 reset.FontSize=13;reset.Margin=new Thickness(6,0,0,0);buttons.Children.Add(reset);
             }
+            panel.Children.Add(buttons);
+            return panel;
+        }
+
+        // Under "Where should files from Save as new file go?": the folder for ②. Picking a folder also turns ② on,
+        // since that is what picking one means.
+        FrameworkElement EditedFolderPicker() {
+            var panel=new StackPanel {Margin=new Thickness(0,4,0,0)};
+            var prefs=Prefs;string folder=prefs.EditedFolder;
+            var label=UI.Text(prefs.EditedGather?T("Folder new files go in","새 파일을 모으는 폴더"):T("Folder for ② (used once you choose ②)","②를 고르면 쓸 폴더"),13,true);
+            label.Margin=new Thickness(0,0,0,4);panel.Children.Add(label);
+            var path=new TextBox {Text=folder,IsReadOnly=true,Padding=new Thickness(8,6,8,6),FontSize=13};
+            System.Windows.Automation.AutomationProperties.SetName(path,T("Folder new files go in","새 파일을 모으는 폴더"));
+            panel.Children.Add(path);
+            var buttons=new StackPanel {Orientation=Orientation.Horizontal,Margin=new Thickness(0,8,0,0)};
+            var pick=UI.Btn(T("Select another folder…","다른 폴더 선택…"),()=>{
+                var gallery=Gallery;if(gallery==null)return;
+                string chosen=UI.PickFolder(this,T("Choose the folder where files from Save as new file will go.","새 파일로 저장한 파일을 모을 폴더를 골라 주세요."),
+                    System.IO.Directory.Exists(folder)?folder:Preferences.SuggestedCoverParent,true);
+                if(chosen==null)return;
+                var updated=gallery.Settings.Copy();updated.EditedDirectory=chosen;updated.EditedGather=true;
+                savedId="newFile";savedTimer.Stop();savedTimer.Start();
+                gallery.ApplySettings(updated);
+            },true);
+            pick.FontSize=13;buttons.Children.Add(pick);
+            var show=UI.Btn(T("Open this folder","이 폴더 열기"),()=>{
+                try{
+                    System.IO.Directory.CreateDirectory(folder);
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(folder) {UseShellExecute=true});
+                }catch(Exception ex){UI.Error(this,ex);}
+            });
+            show.FontSize=13;show.Margin=new Thickness(6,0,0,0);buttons.Children.Add(show);
             panel.Children.Add(buttons);
             return panel;
         }
@@ -1199,7 +1232,9 @@ namespace LoveMyShelf {
                     T("Click [[Save as new file]] in the Make cover screen or the Make GIF cover screen to save everything you cropped, rotated, adjusted, erased and drew as a standalone file right next to the original (such as ‘name_edited.jpg’ or ‘name_edited.gif’).",
                       "표지 만들기 화면이나 GIF 표지 만들기 화면에서 [[새 파일로 저장]]을 누르면 자르고 회전하고 보정하고 지우고 그린 모습을 원본 옆에 새 파일(예: ‘이름_편집.jpg’, ‘이름_편집.gif’)로 따로 저장해요."),
                     T("If a file with that name is already there, ‘ (2)’, ‘ (3)’ and so on are added automatically. The original is never overwritten, and the saved file is shown right away in the folder window.",
-                      "같은 이름의 파일이 이미 있으면 ‘ (2)’, ‘ (3)’처럼 번호가 저절로 붙어요. 원본은 덮어쓰지 않아요. 저장한 뒤에는 그 파일을 폴더 화면에서 바로 보여 줘요.")}});
+                      "같은 이름의 파일이 이미 있으면 ‘ (2)’, ‘ (3)’처럼 번호가 저절로 붙어요. 원본은 덮어쓰지 않아요. 저장한 뒤에는 그 파일을 폴더 화면에서 바로 보여 줘요."),
+                    T("To gather every new file in one folder instead of next to the original, go to [[Saving covers]] and change ‘Where should files from Save as new file go?’. Then the folder window stays where it is, and a notice tells you the file's name and folder.",
+                      "새 파일을 원본 옆이 아니라 한 폴더에 모으고 싶으면 [[표지 저장하기]]의 ‘새 파일로 저장한 파일은 어디에 둘까요?’에서 바꿔요. 그러면 폴더 화면은 보던 곳 그대로 두고, 파일 이름과 폴더를 알림으로 알려 줘요.")}});
             make.Items.Add(new Card {Title=T("Several covers from one original","원본 하나로 표지 여러 장"),
                 Lines=new[]{T("[[Add cover]] in the large view (or [[Make one more cover]] when you right-click a tile) keeps the covers you made before and makes one more. When a video with a cover plays, the buttons are in the order [[Pause]] · [[Add cover]] · [[View cover]] · [[Close]], so you can add a cover while watching and keep watching. [[Edit cover]] changes the cover you're looking at. If there is a GIF cover, only the button for the cover on screen appears: [[Edit GIF cover]] while the GIF cover plays, and [[Edit JPG cover]] after you click [[View JPG cover]].",
                     "크게 보기의 [[표지 추가]](칸을 오른쪽 클릭하면 [[표지 하나 더 만들기]])를 누르면 먼저 만든 표지는 그대로 두고 표지를 한 장 더 만들어요. 표지가 있는 영상을 재생할 때는 버튼이 [[일시정지]] · [[표지 추가]] · [[표지 보기]] · [[닫기]] 순서로 놓여 있어서, 영상을 보다가 표지를 추가하고 이어서 볼 수 있어요. [[표지 수정]]은 지금 보고 있는 표지를 고쳐요. GIF 표지가 있는 경우에는 지금 보이는 표지에 맞는 버튼만 나와요. GIF 표지가 재생 중일 때는 [[GIF 표지 수정]]이, [[JPG 표지 보기]]를 누른 뒤에는 [[JPG 표지 수정]]이 나와요."),
@@ -1279,6 +1314,22 @@ namespace LoveMyShelf {
                     "위에서 ①을 고르면 표지가 여기에 모여요. ②나 ③을 고르면 원본 폴더에 저장할 수 없을 때 대신 쓰는 폴더예요. 처음 표지를 저장할 때 정한 폴더가 지정돼 있어요.")},
                 Get=p=>0,Set=(p,i)=>{},Extra=g=>g.CoverFolderPicker(),
                 Tips=new[]{T("Even if you change to another folder, covers already made are not moved.","다른 폴더로 바꿔도 이미 만든 표지는 옮겨지지 않아요.")}});
+            save.Items.Add(new Setting {Id="newFile",SectionId="save",Title=T("Where should files from Save as new file go?","새 파일로 저장한 파일은 어디에 둘까요?"),
+                Lines=new[]{T("This is for [[Save as new file]] in the Make cover screen and the Make GIF cover screen. Where covers are saved doesn't change.",
+                    "표지 만들기 화면과 GIF 표지 만들기 화면의 [[새 파일로 저장]]에 쓰는 설정이에요. 표지를 저장하는 곳은 바뀌지 않아요.")},
+                Choices=new[]{
+                    new Choice(T("① Save it in the same folder as the original","① 원본과 같은 폴더에 저장하기"),
+                        T("The new file is saved in the folder where the original is, and the folder window shows it selected right away.\nExample: Photos › Puppy.mp4, Puppy_edited.gif",
+                          "새 파일이 원본이 있는 폴더에 저장되고, 폴더 창에서 바로 골라서 보여 줘요.\n예) 사진 › 강아지.mp4, 강아지_편집.gif")),
+                    new Choice(T("② Gather them in one folder","② 정한 폴더 한 곳에 모으기"),
+                        T("Whichever folder the original is in, every new file goes in the folder chosen below. Good when you want the files you edited in one place. The folder window stays on the folder you're looking at, and a notice tells you the file's name and folder.\nExample: chosen folder › Puppy_edited.gif",
+                          "어느 폴더의 원본으로 만들든 새 파일은 모두 아래에서 정한 폴더 한 곳에 모여요. 편집한 파일만 한곳에 모아 두고 싶을 때 좋아요. 폴더 창은 보던 폴더 그대로 두고, 파일 이름과 폴더를 알림으로 알려 줘요.\n예) 정한 폴더 › 강아지_편집.gif"))},
+                Default=0,Get=p=>p.EditedGather?1:0,
+                Set=(p,i)=>{p.EditedGather=i==1;if(i==1 && String.IsNullOrWhiteSpace(p.EditedDirectory))p.EditedDirectory=p.EditedFolder;},
+                Extra=g=>g.EditedFolderPicker(),
+                Tips=new[]{T("If the file can't be saved there, such as a connected phone, some cloud folders or a drive that isn't plugged in, it is saved in the cover folder instead.",
+                    "그곳에 저장할 수 없으면(연결한 휴대폰, 일부 클라우드 폴더, 꽂혀 있지 않은 드라이브 등) 표지 폴더에 대신 저장해요."),
+                    T("Even if you change this setting, files already saved stay where they are.","설정을 바꿔도 이미 저장한 파일은 원래 자리에 그대로 있어요.")}});
             save.Items.Add(new Card {Title=T("The Open cover folder button","표지 폴더 열기 버튼"),
                 Lines=new[]{T("Click [[Open cover folder]] next to [[Sort]] at the bottom right and the folder with your covers opens in File Explorer. If you chose ② or ③, the folder you're looking at (or the ‘Love My Shelf 표지’ folder inside it) opens.",
                     "오른쪽 아래 [[정렬]] 옆의 [[표지 폴더 열기]]를 누르면 표지가 들어 있는 폴더가 파일 탐색기에서 열려요. ②나 ③을 골랐다면 지금 보고 있는 폴더(또는 그 안의 ‘Love My Shelf 표지’ 폴더)가 열려요.")}});

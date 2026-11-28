@@ -133,6 +133,14 @@ namespace LoveMyShelf {
         internal string CaptureFolder {get {
             return String.IsNullOrWhiteSpace(CaptureDirectory)?Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures),CaptureFolderName):CaptureDirectory;
         }}
+        // [Save as new file] in Make cover and Make GIF cover: false = next to the original (as it always was);
+        // true = every new file goes in one folder (EditedFolder). 2026-11-28 user: "파일 저장하는 그 장소 설정하는 거".
+        public bool EditedGather;
+        public string EditedDirectory="";   // the folder for EditedGather; empty means the default folder below
+        internal string EditedFolder {get {
+            return String.IsNullOrWhiteSpace(EditedDirectory)?
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures),L.P("LoveMyShelf edited","LoveMyShelf 편집")):EditedDirectory;
+        }}
         public int Volume=100;           // the Windows default speaker's volume, and the start for a speaker not used yet
         // The speaker for each monitor (by the monitor's ID), and the volume last used on each speaker.
         public Dictionary<string,SpeakerChoice> MonitorSpeakers=new Dictionary<string,SpeakerChoice>(StringComparer.OrdinalIgnoreCase);
@@ -234,6 +242,8 @@ namespace LoveMyShelf {
                     CaptureDirectory=(string)xml.Attribute("captureDirectory")??"",
                     CaptureAsShown=(string)xml.Attribute("captureLook")=="shown",
                     CaptureJpg=(string)xml.Attribute("captureFormat")=="jpg",
+                    EditedGather=(string)xml.Attribute("editedPlace")=="folder",
+                    EditedDirectory=(string)xml.Attribute("editedDirectory")??"",
                     SeenVersion=(string)xml.Attribute("seenVersion")??"",
                     SubtitleBounds=(string)xml.Attribute("subtitleBounds")??"",
                     ViewerBounds=(string)xml.Attribute("viewerBounds")??"",
@@ -365,7 +375,7 @@ namespace LoveMyShelf {
                     new XAttribute("openLarge",OpenByDoubleClick?"double":"single"),
                     FillWideGaps?null:new XAttribute("wideGaps","keep"),
                     new XAttribute("sort",Sort==PhotoSort.Modified?"date":Sort==PhotoSort.CoverOrder?"cover":Sort==PhotoSort.Size?"size":Sort==PhotoSort.Type?"type":"name"),
-                    new XAttribute("direction",Descending?"desc":"asc"),new XAttribute("skipSeconds",SkipSeconds),new XAttribute("brightnessStep",BrightnessStep),new XAttribute("turnDegrees",RotationStep),new XAttribute("tileNames",TileNames),CoverTimes?new XAttribute("coverTimes","true"):null,new XAttribute("tileShape",Covers.ShapeKeys[Math.Max(0,Math.Min(Covers.ShapeKeys.Length-1,TileShape))]),WideCovers?null:new XAttribute("wideCovers","off"),CropLock?new XAttribute("cropLock","on"):null,CropZoom?new XAttribute("cropZoom","on"):null,CropShape>0?new XAttribute("cropShape",CropShape):null,GifHoverSound?null:new XAttribute("gifHoverSound","off"),String.IsNullOrWhiteSpace(CaptureDirectory)?null:new XAttribute("captureDirectory",CaptureDirectory),CaptureAsShown?new XAttribute("captureLook","shown"):null,CaptureJpg?new XAttribute("captureFormat","jpg"):null,String.IsNullOrEmpty(SeenVersion)?null:new XAttribute("seenVersion",SeenVersion),String.IsNullOrEmpty(SubtitleBounds)?null:new XAttribute("subtitleBounds",SubtitleBounds),String.IsNullOrEmpty(ViewerBounds)?null:new XAttribute("viewerBounds",ViewerBounds),new XAttribute("volume",Volume),ClearVoice?new XAttribute("clearVoice","true"):null,new XAttribute("clearVoiceLevel",ClearVoiceLevel<38?0:ClearVoiceLevel<75?1:2),new XAttribute("clearVoiceStrength",ClearVoiceLevel),
+                    new XAttribute("direction",Descending?"desc":"asc"),new XAttribute("skipSeconds",SkipSeconds),new XAttribute("brightnessStep",BrightnessStep),new XAttribute("turnDegrees",RotationStep),new XAttribute("tileNames",TileNames),CoverTimes?new XAttribute("coverTimes","true"):null,new XAttribute("tileShape",Covers.ShapeKeys[Math.Max(0,Math.Min(Covers.ShapeKeys.Length-1,TileShape))]),WideCovers?null:new XAttribute("wideCovers","off"),CropLock?new XAttribute("cropLock","on"):null,CropZoom?new XAttribute("cropZoom","on"):null,CropShape>0?new XAttribute("cropShape",CropShape):null,GifHoverSound?null:new XAttribute("gifHoverSound","off"),String.IsNullOrWhiteSpace(CaptureDirectory)?null:new XAttribute("captureDirectory",CaptureDirectory),CaptureAsShown?new XAttribute("captureLook","shown"):null,CaptureJpg?new XAttribute("captureFormat","jpg"):null,EditedGather?new XAttribute("editedPlace","folder"):null,String.IsNullOrWhiteSpace(EditedDirectory)?null:new XAttribute("editedDirectory",EditedDirectory),String.IsNullOrEmpty(SeenVersion)?null:new XAttribute("seenVersion",SeenVersion),String.IsNullOrEmpty(SubtitleBounds)?null:new XAttribute("subtitleBounds",SubtitleBounds),String.IsNullOrEmpty(ViewerBounds)?null:new XAttribute("viewerBounds",ViewerBounds),new XAttribute("volume",Volume),ClearVoice?new XAttribute("clearVoice","true"):null,new XAttribute("clearVoiceLevel",ClearVoiceLevel<38?0:ClearVoiceLevel<75?1:2),new XAttribute("clearVoiceStrength",ClearVoiceLevel),
                     SpeakersXml(),ViewerKeys.Xml(Shortcuts),
                     new XElement("editor",new XAttribute("snapEdges",SnapEdges),new XAttribute("snapPixels",SnapPixels),new XAttribute("wheelZoomPercent",WheelZoomPercent),new XAttribute("pinTop",PinTopOnWheel)));
             }

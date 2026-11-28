@@ -64,12 +64,12 @@ namespace LoveMyShelf {
             } finally {File.Delete(part);}
         }
 
-        // Saves the edited picture as a standalone new file beside the original ("name_편집.jpg", " (2)" on collision).
-        // Never overwrites the original or any existing file.
+        // Saves the edited picture as a standalone new file beside the original ("name_편집.jpg", " (2)" on collision),
+        // or in intoDirectory when the person chose one folder for new files. Never overwrites the original or any existing file.
         internal static string WriteEditedJpg(string originalPath,BitmapSource source,Rect crop,double rotation,
-            AdjustValues adjust,string drawings,BitmapSource eraseAi,CancellationToken token,string fallbackDirectory=null) {
+            AdjustValues adjust,string drawings,BitmapSource eraseAi,CancellationToken token,string fallbackDirectory=null,string intoDirectory=null) {
             if(String.IsNullOrEmpty(originalPath))throw new ArgumentException("originalPath");
-            string directory=Path.GetDirectoryName(originalPath);
+            string directory=String.IsNullOrEmpty(intoDirectory)?Path.GetDirectoryName(originalPath):intoDirectory;
             if(String.IsNullOrEmpty(directory))directory=fallbackDirectory;
             if(String.IsNullOrEmpty(directory))throw new InvalidOperationException(L.T("The source folder could not be found."));
             string stem=EditedStem(originalPath);

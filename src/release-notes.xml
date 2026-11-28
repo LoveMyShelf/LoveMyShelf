@@ -11,6 +11,17 @@
      &amp;#10; starts a new paragraph. [Button name] in the text is drawn as a chip. Nothing is ever folded away:
      write so the whole page reads easily from top to bottom. -->
 <notes>
+  <release version="1.1.2"
+    summaryKo="[새 파일로 저장]으로 만든 파일을 원본 옆이 아니라 정한 폴더 한 곳에 모을 수 있어요."
+    summaryEn="Files made with [Save as new file] can now gather in one folder you choose instead of next to the original.">
+    <item group="new" icon="folder"
+      titleKo="새 파일로 저장한 파일을 한 폴더에 모으기"
+      titleEn="Gather files from Save as new file in one folder"
+      textKo="표지 창과 GIF 표지 만들기 창의 [새 파일로 저장]으로 만든 파일을 원본 옆이 아니라 정한 폴더 한 곳에 모을 수 있어요. 설명서 겸 옵션의 [표지 저장하기]에서 ‘새 파일로 저장한 파일은 어디에 둘까요?’를 ‘정한 폴더 한 곳에 모으기’로 바꾸고, 그 아래에서 폴더를 골라요. 처음 설정은 지금처럼 원본 옆이에요.&#10;한 폴더에 모을 때는 저장한 뒤에도 폴더 창이 보던 폴더에 그대로 있고, 파일 이름과 폴더를 알림으로 알려 줘요. 알림의 [보기]를 누르면 그 폴더로 가서 파일을 골라 보여 줘요."
+      textEn="Files made with [Save as new file] in the cover window and the Make GIF cover window can now gather in one folder you choose instead of next to the original. In Guide &amp; Options → [Saving covers], change ‘Where should files from Save as new file go?’ to ‘Gather them in one folder’ and pick the folder under it. At first it stays next to the original, as before.&#10;When files gather in one folder, the folder window stays on the folder you were looking at after saving, and a notice tells you the file's name and folder. Click [Show] in the notice to go there with the file selected."
+      boldKo="[새 파일로 저장]|정한 폴더 한 곳에"
+      boldEn="[Save as new file]|one folder you choose"/>
+  </release>
   <release version="1.1.1"
     summaryKo="표지 창에서 사진에 있는 필요 없는 것을 지우거나 그 위에 그림을 그릴 수 있어요. 크게 보기 단축키는 팟플레이어와 같아졌고, 구간을 잡고 Enter를 누르면 GIF 표지가 뒤에서 만들어져요."
     summaryEn="Erase unwanted things from a picture or draw on it right in the cover window. The large view now uses PotPlayer's keys, and pressing Enter after marking a part makes a GIF cover in the background.">

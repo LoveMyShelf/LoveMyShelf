@@ -2577,7 +2577,7 @@ namespace LoveMyShelf {
                 }
                 if(!String.IsNullOrEmpty(picker.SavedEditedPath)) {
                     if(playback.ForCrop && playback.IsVisible)playback.Close();
-                    RevealSavedFile(picker.SavedEditedPath);
+                    ShowSavedCopy(picker.SavedEditedPath);
                 }
                 return saved==true;
             } catch(Exception ex){if(!lifetime.IsCancellationRequested)UI.Error(playback,ex);return false;}
@@ -2642,7 +2642,7 @@ namespace LoveMyShelf {
                 dialog.EnableSaveEditedCopy(editor=>SaveEditedJpgFromCrop(target,editor,0,null,picture));
                 dialog.AfterCommit=()=>OpenSavedOver(null,dialog);
                 CoverWork.Show(dialog,photo,this);
-                if(!String.IsNullOrEmpty(dialog.SavedEditedPath))RevealSavedFile(dialog.SavedEditedPath);
+                if(!String.IsNullOrEmpty(dialog.SavedEditedPath))ShowSavedCopy(dialog.SavedEditedPath);
                 ShowJustSaved();
             } catch(OperationCanceledException){}
             catch(Exception ex){if(!lifetime.IsCancellationRequested)Notify(L.T("Couldn’t use this picture as a cover"),ex.Message,null,NoticeKind.Warning);}
@@ -2741,7 +2741,7 @@ namespace LoveMyShelf {
                         Crop=dialog.Surface.Fraction,Rotation=dialog.Surface.Rotation,Brightness=dialog.Surface.Brightness,
                         Adjust=dialog.Surface.Adjust,RecordFolder=photo.Folder,Aspect=dialog.Surface.Aspect},request,tok,prog));
                 bool? ok=CoverWork.Show(dialog,photo,this);
-                if(!String.IsNullOrEmpty(dialog.SavedEditedPath))RevealSavedFile(dialog.SavedEditedPath);
+                if(!String.IsNullOrEmpty(dialog.SavedEditedPath))ShowSavedCopy(dialog.SavedEditedPath);
                 return ok==true?updated:null;
             } catch(OperationCanceledException){return null;}
             catch(Exception ex){if(viewer.IsVisible && viewer.CurrentPhoto==photo)UI.Error(viewer,ex);return null;}
@@ -2770,7 +2770,7 @@ namespace LoveMyShelf {
                 dialog.EnableSaveEditedCopy(editor=>SaveEditedJpgFromCrop(target,editor,photo.FrameIndex,null,null));
                 dialog.AfterCommit=()=>OpenSavedOver(null,dialog);
                 CoverWork.Show(dialog,photo,this);
-                if(!String.IsNullOrEmpty(dialog.SavedEditedPath))RevealSavedFile(dialog.SavedEditedPath);
+                if(!String.IsNullOrEmpty(dialog.SavedEditedPath))ShowSavedCopy(dialog.SavedEditedPath);
                 ShowJustSaved();
             } catch(OperationCanceledException){} catch(Exception ex){if(!lifetime.IsCancellationRequested)UI.Error(this,ex);}
         }
@@ -2826,7 +2826,7 @@ namespace LoveMyShelf {
             int selectedFrame=frame??photo.FrameIndex;
             double? selectedTime=frame.HasValue?dialog.FrameTime:photo.FrameTime;
             int selectedOffset=frame.HasValue?dialog.FrameTimeOffset:photo.FrameTimeOffset;
-            string fallbackDir=settings.CoverDirectory;
+            string fallbackDir=settings.CoverDirectory,into=EditedTarget;
             return await Task.Run(()=>{
                 string original=photo.Original;
                 BitmapSource source;
@@ -2839,12 +2839,24 @@ namespace LoveMyShelf {
                         AnimationFrames.SavedFrame(original,new Photo {FrameIndex=selectedFrame,FrameTime=selectedTime,FrameTimeOffset=selectedOffset},0,lifetime.Token):
                         Pictures.Load(original);
                 }
-                return SharedCoverFiles.WriteEditedJpg(original,source,crop,rotation,adjust,drawings,eraseAi,lifetime.Token,fallbackDir);
+                return SharedCoverFiles.WriteEditedJpg(original,source,crop,rotation,adjust,drawings,eraseAi,lifetime.Token,fallbackDir,into);
             },lifetime.Token);
         }
         Task<string> SaveEditedMotionFromSource(MotionSource source,MotionRequest request,CancellationToken token,Action<double> progress) {
-            string fallbackDir=settings.CoverDirectory;
-            return Task.Run(()=>MotionMaker.SaveEditedCopy(source,request,token,fallbackDir,progress),token);
+            string fallbackDir=settings.CoverDirectory,into=EditedTarget;
+            return Task.Run(()=>MotionMaker.SaveEditedCopy(source,request,token,fallbackDir,progress,into),token);
+        }
+        // Where [Save as new file] puts the file: null = next to the original; otherwise the one folder chosen in
+        // Guide & Options (Saving covers → Where should files from Save as new file go?).
+        string EditedTarget {get {return settings.EditedGather?settings.EditedFolder:null;}}
+        // After [Save as new file] in a window that waited for it. A file next to the original is shown selected in the
+        // folder window at once. A file gathered in the chosen folder doesn't pull the window away from the folder being
+        // looked at: a notice says its name and folder, and [Show] goes there (as the GIF saved in the background does).
+        void ShowSavedCopy(string path) {
+            if(String.IsNullOrEmpty(path) || lifetime.IsCancellationRequested)return;
+            string folder=Path.GetDirectoryName(path);
+            if(!settings.EditedGather || (active!=null && active.Source!=null && ShellPlaces.Same(active.Source,folder))) {RevealSavedFile(path);return;}
+            Notify(L.PF("Saved {0}","{0} 저장했어요",Path.GetFileName(path)),folder,()=>RevealSavedFile(path),NoticeKind.Done,false,10,L.P("Show","보기"));
         }
         // [Save as new file] in Make GIF cover, saved here in the background so that window closes at once. A large view on
         // screen shows how far it is only in its player bar; otherwise a small notice. When it's done, the notice says the
@@ -2945,7 +2957,7 @@ namespace LoveMyShelf {
                 dialog.SaveEditedFile=(req,tok,prog)=>SaveEditedMotionFromSource(source,req,tok,prog);
                 var watcher=owner as Viewer;
                 if(CoverWork.Show(dialog,photo,this,original)==true)MakeMotion(photo,dialog.Value,watcher!=null && watcher.CanShowGifWork?watcher:null);
-                else if(!String.IsNullOrEmpty(dialog.SavedEditedPath))RevealSavedFile(dialog.SavedEditedPath);
+                else if(!String.IsNullOrEmpty(dialog.SavedEditedPath))ShowSavedCopy(dialog.SavedEditedPath);
             } catch(Exception ex){Notify(L.T("Something went wrong"),ex.Message,null,NoticeKind.Warning);}
         }
         // Makes the GIF (or WebP/MP4) in the background and links it to the cover when done.
@@ -4705,6 +4717,7 @@ namespace LoveMyShelf {
         // Every window follows the new name without moving: same folder on screen, same place in the list.
         void FolderRenamed(string from,string to) {
             if(Renamer.IsAt(settings.CoverDirectory,from))settings.CoverDirectory=Renamer.Moved(settings.CoverDirectory,from,to);
+            if(Renamer.IsAt(settings.EditedDirectory,from))settings.EditedDirectory=Renamer.Moved(settings.EditedDirectory,from,to);
             foreach(var stack in new[]{backStack,forwardStack})
                 for(int i=0;i<stack.Count;i++) {
                     string key=stack[i];
