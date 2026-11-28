@@ -57,7 +57,7 @@ namespace LoveMyShelf {
         readonly Popup areaPopup;
         DrawnArea deletedArea,enlargedArea;
         string viewedFile;
-        double previousZoom,lastPanelHeight;
+        double previousZoom;
         int previousTurn;
         Vector previousPan;
         string areaFile; // the original the box was drawn on
@@ -456,7 +456,6 @@ namespace LoveMyShelf {
             };
             panel.VerticalAlignment=VerticalAlignment.Bottom;
             panel.SizeChanged+=delegate {
-                if(panel.Visibility==Visibility.Visible && panel.ActualHeight>0)lastPanelHeight=panel.ActualHeight;
                 FitPictureAbovePanel();PlaceAreaNotice();
             };
             panel.SetResourceReference(Panel.BackgroundProperty,Floating?"ViewerBar":"Paper"); // floats over the picture
@@ -2113,14 +2112,15 @@ namespace LoveMyShelf {
             // While a where-to-cut box is being drawn the title bar stays up, so a box can start at the very top
             // (2026-11-28 user: "when I move the mouse up to draw from the top, the title bar comes down and blocks it").
             bool nearTitle=inside && pointer.Y<=topDistance && !coverArea.Editing;
-            double bottomZone=coverArea.Editing
-                ?Math.Max(12,panel.Visibility==Visibility.Visible?lastPanelHeight:0)
-                :Math.Max(bottomDistance,panel.ActualHeight);
-            bool nearPanel=inside && ActualHeight-pointer.Y<=bottomZone;
+            bool nearPanel=inside && ActualHeight-pointer.Y<=Math.Max(bottomDistance,panel.ActualHeight);
             if(fullscreen)titleBar.Visibility=nearTitle || titleBar.IsMouseCaptureWithin?Visibility.Visible:Visibility.Collapsed;
             // In a window the bar also stays while a video is paused (there is nothing to watch move under it).
             bool pausedHere=!fullscreen && motion && paused;
-            SetPanelVisible(!coverArea.Dragging && (areaPopup.IsOpen || coverArea.Typing || nearPanel || pausedHere || panel.IsMouseCaptureWithin));
+            // The bottom the same way (2026-11-28 user: "what about the bottom?"): while drawing, neither the pointer near the
+            // bottom nor a pause brings the bar up over the picture, so a box can reach the very bottom. A bar already up
+            // stays while the pointer is on it. Done drawing: Enter, or [Done drawing] in the right-click controls window.
+            bool barWanted=coverArea.Editing?panel.IsVisible && panel.IsMouseOver:nearPanel || pausedHere;
+            SetPanelVisible(!coverArea.Dragging && (areaPopup.IsOpen || coverArea.Typing || barWanted || panel.IsMouseCaptureWithin));
         }
         void SetHidden(bool hide) {
             hidden=hide;

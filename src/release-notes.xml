@@ -38,10 +38,10 @@
       boldKo="변 가운데 손잡이|가로나 세로만"
       boldEn="a handle in the middle of each side|only the width or only the height"/>
     <item group="fixed" icon="check"
-      titleKo="전체 화면에서 자를 곳 네모를 맨 위부터 그리기"
-      titleEn="Drawing a where-to-cut box from the very top in full screen"
-      textKo="전체 화면에서 [▭ 자를 곳 ▾] 네모를 그리는 동안에는 마우스를 맨 위로 올려도 제목줄이 내려오지 않아요. 전에는 제목줄이 내려와 사진 맨 위를 가려서 위에서부터 그릴 수 없었어요. 다 그리고 나면 제목줄이 전처럼 나와요."
-      textEn="While you draw a [▭ Where to cut ▾] box in full screen, the title bar no longer comes down when the mouse reaches the top. It used to cover the top of the picture, so a box couldn't start there. Once you are done drawing, the title bar shows as before."/>
+      titleKo="자를 곳 네모를 그릴 때 재생바·제목줄이 가리던 것"
+      titleEn="The bars no longer cover the picture while drawing where to cut"
+      textKo="[▭ 자를 곳 ▾] 네모를 그리는 동안에는 마우스를 맨 아래로 내려도 재생바가 올라오지 않고, 전체 화면에서 맨 위로 올려도 제목줄이 내려오지 않아요. 창 모드에서 일시정지해도 재생바가 사진 아래쪽을 가리지 않아요. 전에는 둘이 사진 끝을 가려서 맨 위나 맨 아래부터 그리기 어려웠어요. 다 그리면 Enter를 누르거나 오른쪽 클릭 조작 창의 [다 그렸어요]를 눌러요. 그러면 재생바와 제목줄이 전처럼 나와요."
+      textEn="While you draw a [▭ Where to cut ▾] box, the playback bar no longer comes up when the mouse reaches the bottom, and in full screen the title bar no longer comes down at the top. Paused in a window, the bar no longer covers the bottom of the picture either. They used to cover the edges of the picture, so a box was hard to start at the very top or bottom. When you are done, press Enter or click [Done drawing] in the right-click controls, and both bars show as before."/>
   </release>
   <release version="1.1.1"
     summaryKo="표지 창에서 사진에 있는 필요 없는 것을 지우거나 그 위에 그림을 그릴 수 있어요. 크게 보기 단축키는 팟플레이어와 같아졌고, 구간을 잡고 Enter를 누르면 GIF 표지가 뒤에서 만들어져요."
