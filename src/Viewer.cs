@@ -2110,7 +2110,9 @@ namespace LoveMyShelf {
         void UpdateFullscreenControls(Point pointer) {
             const double topDistance=40,bottomDistance=64;
             bool inside=new Rect(RenderSize).Contains(pointer);
-            bool nearTitle=inside && pointer.Y<=topDistance;
+            // While a where-to-cut box is being drawn the title bar stays up, so a box can start at the very top
+            // (2026-11-28 user: "when I move the mouse up to draw from the top, the title bar comes down and blocks it").
+            bool nearTitle=inside && pointer.Y<=topDistance && !coverArea.Editing;
             double bottomZone=coverArea.Editing
                 ?Math.Max(12,panel.Visibility==Visibility.Visible?lastPanelHeight:0)
                 :Math.Max(bottomDistance,panel.ActualHeight);
