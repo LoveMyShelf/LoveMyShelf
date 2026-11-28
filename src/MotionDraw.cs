@@ -1126,13 +1126,45 @@ namespace LoveMyShelf {
         Geometry ScreenGeometry(MotionShape shape) {
             return MotionDraw.GeometryOf(shape,ActualWidth,ActualHeight,MotionDraw.Pixels(shape,pixelHeight)*Scale);
         }
+        // Boxes and pen drawings: the corners 0..3, then the middle of each side 4..7 (the side from corner i-4 to corner
+        // i-3), which moves only that side (2026-11-28 user: "there should be one in the middle of the line too").
+        // Lines and arrows: their two ends.
         static Point[] Handles(MotionShape shape) {
             Point a=shape.Points[0],b=shape.Points[1];
             if(MotionShape.IsPen(shape.Kind)) {
                 var p=shape.Points;
                 a=new Point(p.Min(at=>at.X),p.Min(at=>at.Y));b=new Point(p.Max(at=>at.X),p.Max(at=>at.Y));
             } else if(!shape.HasCorners)return shape.Points;
-            return new[]{a,new Point(b.X,a.Y),b,new Point(a.X,b.Y)};
+            double midX=(a.X+b.X)/2,midY=(a.Y+b.Y)/2;
+            return new[]{a,new Point(b.X,a.Y),b,new Point(a.X,b.Y),
+                new Point(midX,a.Y),new Point(b.X,midY),new Point(midX,b.Y),new Point(a.X,midY)};
+        }
+        static int Opposite(int handle) {return handle<4?(handle+2)%4:4+(handle-2)%4;}
+        // The chosen shape's handle under the pointer: the nearest one when several are close (corners first on a tie), -1 for none.
+        int HandleAt(Point at) {
+            if(!HasSelection)return -1;
+            var handles=Handles(shapes[selected].At(sceneTime));
+            int best=-1;double reach=HandleRadius+3.0001;
+            for(int i=0;i<handles.Length;i++) {
+                double distance=(ToScreen(handles[i])-at).Length;
+                if(distance<reach){best=i;reach=distance;}
+            }
+            return best;
+        }
+        // Over a handle the pointer shows which way it pulls; elsewhere it stays a cross.
+        void ShowCursor(Point at) {
+            Cursor want=Cursors.Cross;
+            int i=HandleAt(at);
+            if(i>=0) {
+                var shape=shapes[selected].At(sceneTime);
+                if(!shape.HasCorners && !MotionShape.IsPen(shape.Kind))want=Cursors.SizeAll;
+                else if(i>=4)want=i%2==0?Cursors.SizeNS:Cursors.SizeWE;
+                else {
+                    var handles=Handles(shape);var from=handles[Opposite(i)];
+                    want=(handles[i].X-from.X)*(handles[i].Y-from.Y)>=0?Cursors.SizeNWSE:Cursors.SizeNESW;
+                }
+            }
+            if(Cursor!=want)Cursor=want;
         }
         protected override void OnRender(DrawingContext dc) {
             if(ActualWidth<=0 || ActualHeight<=0)return;
@@ -1239,8 +1271,11 @@ namespace LoveMyShelf {
                 dc.DrawGeometry(null,red,geometry);
             }
             if(drawing && pending!=null)return;
-            foreach(var point in Handles(outlined)) {
-                Point at=ToScreen(point);
+            var marks=Handles(outlined);
+            for(int i=0;i<marks.Length;i++) {
+                // A side's middle shows only when the side is long enough to keep it apart from the corners.
+                if(i>=4 && (ToScreen(marks[i-4])-ToScreen(marks[(i-3)%4])).Length<6*HandleRadius)continue;
+                Point at=ToScreen(marks[i]);
                 dc.DrawRectangle(Brushes.White,new Pen(Brushes.Black,1),new Rect(at.X-HandleRadius,at.Y-HandleRadius,2*HandleRadius,2*HandleRadius));
             }
         }
@@ -1273,12 +1308,7 @@ namespace LoveMyShelf {
         }
         void BeginDrag(Point at,bool capture=true) {
             if(BeforePointer!=null)BeforePointer();
-            start=at;anchor=ToPicture(start);handle=-1;
-            if(HasSelection) {
-                var handles=Handles(shapes[selected].At(sceneTime));
-                for(int i=0;i<handles.Length;i++)
-                    if((ToScreen(handles[i])-start).Length<=HandleRadius+3){handle=i;break;}
-            }
+            start=at;anchor=ToPicture(start);handle=HandleAt(start);
             pickOnClick=-1;
             if(handle<0) {
                 int hit=Tool=='x'?-1:ShapeAt(start);
@@ -1295,6 +1325,7 @@ namespace LoveMyShelf {
         }
         protected override void OnMouseMove(MouseEventArgs e) {
             if(active && IsErase){hover=e.GetPosition(this);if(!dragging)InvalidateVisual();}
+            if(active && !dragging)ShowCursor(e.GetPosition(this));
             if(!dragging || ActualWidth<=0 || ActualHeight<=0)return;
             DragTo(e.GetPosition(this));
         }
@@ -1361,15 +1392,22 @@ namespace LoveMyShelf {
         Point[] Resize(MotionShape shape,Point p) {
             var handles=Handles(shape);
             if(shape.HasCorners) {
-                Point opposite=handles[(handle+2)%4];
-                return new[]{opposite,Constrain(shape.Kind,opposite,p)};
+                if(handle<4) {
+                    Point opposite=handles[Opposite(handle)];
+                    return new[]{opposite,Constrain(shape.Kind,opposite,p)};
+                }
+                // The middle of a side moves only that side: only the width or only the height changes.
+                Point a=shape.Points[0],b=shape.Points[1];
+                if(handle==4)a.Y=p.Y;else if(handle==5)b.X=p.X;else if(handle==6)b.Y=p.Y;else a.X=p.X;
+                return new[]{a,b};
             }
             if(!MotionShape.IsPen(shape.Kind)) {
                 var ends=(Point[])shape.Points.Clone();
                 ends[handle]=Constrain(shape.Kind,ends[1-handle],p);
                 return ends;
             }
-            Point anchor=handles[(handle+2)%4],corner=handles[handle];
+            // A pen drawing stretches from the opposite corner or side; a side's handle scales only one way.
+            Point anchor=handles[Opposite(handle)],corner=handles[handle];
             double x=Math.Abs(corner.X-anchor.X)<0.0001?1:(p.X-anchor.X)/(corner.X-anchor.X);
             double y=Math.Abs(corner.Y-anchor.Y)<0.0001?1:(p.Y-anchor.Y)/(corner.Y-anchor.Y);
             return Array.ConvertAll(shape.Points,at=>new Point(anchor.X+(at.X-anchor.X)*x,anchor.Y+(at.Y-anchor.Y)*y));
@@ -1384,6 +1422,7 @@ namespace LoveMyShelf {
             if(!active)return;
             e.Handled=true;
             FinishDrag(e.GetPosition(this));
+            ShowCursor(e.GetPosition(this));
         }
         void FinishDrag(Point? last) {
             if(!dragging)return;

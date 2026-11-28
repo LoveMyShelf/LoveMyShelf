@@ -30,6 +30,13 @@
       textEn="Files made with [Save as new file] in the cover window and the Make GIF cover window can now gather in one folder you choose instead of next to the original. In Guide &amp; Options → [Saving covers], change ‘Where should files from Save as new file go?’ to ‘Gather them in one folder’ and pick the folder under it. At first it stays next to the original, as before.&#10;When files gather in one folder, the folder window stays on the folder you were looking at after saving, and a notice tells you the file's name and folder. Click [Show] in the notice to go there with the file selected."
       boldKo="[새 파일로 저장]|정한 폴더 한 곳에"
       boldEn="[Save as new file]|one folder you choose"/>
+    <item group="better" icon="image"
+      titleKo="네모를 가로나 세로로만 늘리기"
+      titleEn="Stretch a box only across or only up and down"
+      textKo="크게 보기의 [▭ 자를 곳 ▾] 네모와, 표지 창과 GIF 표지 만들기 창에서 그린 네모, 동그라미, 모자이크, 펜 그림에 변 가운데 손잡이가 생겼어요. 변을 끌면 그 변만 움직여서 가로나 세로만 바뀌어요. 손잡이에 마우스를 올리면 끌 수 있는 방향이 화살표로 보여요."
+      textEn="The [▭ Where to cut ▾] box in the large view, and boxes, circles, mosaics and pen drawings in the cover window and the Make GIF cover window, now have a handle in the middle of each side. Dragging a side moves only that side, so only the width or only the height changes. Pointing at a handle shows with an arrow which way it pulls."
+      boldKo="변 가운데 손잡이|가로나 세로만"
+      boldEn="a handle in the middle of each side|only the width or only the height"/>
   </release>
   <release version="1.1.1"
     summaryKo="표지 창에서 사진에 있는 필요 없는 것을 지우거나 그 위에 그림을 그릴 수 있어요. 크게 보기 단축키는 팟플레이어와 같아졌고, 구간을 잡고 Enter를 누르면 GIF 표지가 뒤에서 만들어져요."

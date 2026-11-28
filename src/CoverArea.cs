@@ -60,11 +60,12 @@ namespace LoveMyShelf {
         double shape;
         bool locked;
         // While the mouse is down: what is being done, and where things were when it started.
-        enum Grip {None,New,Move,Corner}
+        enum Grip {None,New,Move,Corner,Edge}
         Grip grip;
         Point pressAt,startMiddle;
         Size startSize;
         Vector fixedCorner; // the opposite corner, in the box's own turned frame, while a corner is dragged
+        int edgeX,edgeY;    // the side held while a side is dragged: -1 left/top, 1 right/bottom, 0 the other way
         DrawnArea before;
         const double GripReach=11,Smallest=12;
 
@@ -148,14 +149,31 @@ namespace LoveMyShelf {
         }
 
         // ----- The mouse, handed over by the large view -----
+        // Which part of the box a point is on (local: from the box's middle, in its own turned frame): a corner, a side
+        // (anywhere along it; its grip is in the middle), the inside, or nothing. x and y say which corner or side: -1, 0 or 1.
+        // A side reaches GripReach outward but at most half way inward, so a small box can still be moved by its inside.
+        static Grip GripAt(Vector local,Size size,out int x,out int y) {
+            x=local.X<0?-1:1;y=local.Y<0?-1:1;
+            double ax=Math.Abs(local.X),ay=Math.Abs(local.Y),hw=size.Width/2,hh=size.Height/2;
+            bool side=ax<=hw+GripReach && ax>=hw-Math.Min(GripReach,hw/2);
+            bool end=ay<=hh+GripReach && ay>=hh-Math.Min(GripReach,hh/2);
+            if(side && end)return Grip.Corner;
+            // The middle of each side (2026-11-28 user: "there should be one in the middle of the line too"): only that side moves.
+            if(side && ay<=hh){y=0;return Grip.Edge;}
+            if(end && ax<=hw){x=0;return Grip.Edge;}
+            x=y=0;
+            return ax<=hw && ay<=hh?Grip.Move:Grip.None;
+        }
         internal Cursor CursorAt(Point p) {
             AreaView v;Point middle;Size size;double tilt;
             if(!editing || !Where(out v,out middle,out size,out tilt))return Cursors.Cross;
-            var local=Turned(p-middle,-tilt);
-            if(Math.Abs(Math.Abs(local.X)-size.Width/2)<=GripReach && Math.Abs(Math.Abs(local.Y)-size.Height/2)<=GripReach)
-                return (local.X<0)==(local.Y<0)?Cursors.SizeNWSE:Cursors.SizeNESW;
-            if(Math.Abs(local.X)<=size.Width/2 && Math.Abs(local.Y)<=size.Height/2)return Cursors.SizeAll;
-            return Cursors.Cross;
+            int x,y;var at=GripAt(Turned(p-middle,-tilt),size,out x,out y);
+            if(at==Grip.Move)return Cursors.SizeAll;
+            if(at==Grip.None)return Cursors.Cross;
+            // The way the grip pulls on screen, with the box's turn.
+            var pull=Turned(new Vector(x,y),tilt);
+            if(at==Grip.Corner)return (pull.X<0)==(pull.Y<0)?Cursors.SizeNWSE:Cursors.SizeNESW;
+            return Math.Abs(pull.X)>=Math.Abs(pull.Y)?Cursors.SizeWE:Cursors.SizeNS;
         }
         bool Where(out AreaView v,out Point middle,out Size size,out double tilt) {
             middle=new Point();size=new Size();tilt=0;v=new AreaView();
@@ -178,13 +196,11 @@ namespace LoveMyShelf {
             if(area!=null) {
                 Point middle;Size size;double tilt;
                 ToScreen(v,area,out middle,out size,out tilt);
-                var local=Turned(p-middle,-tilt);
                 startMiddle=middle;startSize=size;
-                if(Math.Abs(Math.Abs(local.X)-size.Width/2)<=GripReach && Math.Abs(Math.Abs(local.Y)-size.Height/2)<=GripReach) {
-                    fixedCorner=new Vector(local.X<0?size.Width/2:-size.Width/2,local.Y<0?size.Height/2:-size.Height/2);
-                    grip=Grip.Corner;Told();return true;
-                }
-                if(Math.Abs(local.X)<=size.Width/2 && Math.Abs(local.Y)<=size.Height/2){grip=Grip.Move;Told();return true;}
+                int x,y;var at=GripAt(Turned(p-middle,-tilt),size,out x,out y);
+                if(at==Grip.Corner)fixedCorner=new Vector(-x*size.Width/2,-y*size.Height/2);
+                else if(at==Grip.Edge){edgeX=x;edgeY=y;}
+                if(at!=Grip.None){grip=at;Told();return true;}
             }
             if(area==null && locked)shape=KeptShape(); // a first box takes the latest kept shape
             grip=Grip.New;Told();return true;
@@ -205,7 +221,7 @@ namespace LoveMyShelf {
             } else if(grip==Grip.Move) {
                 var middle=Inside(v.Room,startMiddle+(p-pressAt));
                 area=FromScreen(v,middle,startSize,area.Turn);
-            } else {
+            } else if(grip==Grip.Corner) {
                 double tilt=v.Turn-area.Turn;
                 var local=Turned(p-startMiddle,-tilt);
                 double w=Math.Max(Smallest,Math.Abs(local.X-fixedCorner.X)),h=Math.Max(Smallest,Math.Abs(local.Y-fixedCorner.Y));
@@ -213,6 +229,25 @@ namespace LoveMyShelf {
                 var far=new Vector(fixedCorner.X+(local.X<fixedCorner.X?-size.Width:size.Width),fixedCorner.Y+(local.Y<fixedCorner.Y?-size.Height:size.Height));
                 var middle=startMiddle+Turned((fixedCorner+far)/2,tilt);
                 area=FromScreen(v,middle,size,area.Turn);
+            } else {
+                // A side: the opposite side stays, so only the width (or only the height) changes. With the shape kept,
+                // the other way follows around the middle, as in the cover editor.
+                double tilt=v.Turn-area.Turn;
+                var local=Turned(p-startMiddle,-tilt);
+                double w=startSize.Width,h=startSize.Height;
+                var mid=new Vector();
+                if(edgeX!=0) {
+                    double stay=-edgeX*w/2;
+                    w=Math.Max(Smallest,Math.Abs(local.X-stay));
+                    if(kept>0)h=w/kept;
+                    mid.X=stay+(local.X<stay?-w/2:w/2);
+                } else {
+                    double stay=-edgeY*h/2;
+                    h=Math.Max(Smallest,Math.Abs(local.Y-stay));
+                    if(kept>0)w=h*kept;
+                    mid.Y=stay+(local.Y<stay?-h/2:h/2);
+                }
+                area=FromScreen(v,startMiddle+Turned(mid,tilt),new Size(w,h),area.Turn);
             }
             Refresh();
         }
@@ -361,8 +396,8 @@ namespace LoveMyShelf {
             make=Small(L.P("Make a cover from this box","이 네모로 표지 만들기"),()=>{if(MakeCover!=null)MakeCover();},true);
             clear=Small(L.P("Clear (Esc)","지우기 (Esc)"),()=>{if(DeleteArea!=null)DeleteArea();});
             rows.Children.Add(zoomBox);rows.Children.Add(make);rows.Children.Add(clear);
-            var hint=UI.Text(L.P("Drag to draw · drag inside to move · drag a corner to resize",
-                "끌어서 그리기 · 안쪽을 끌면 옮기기 · 모서리를 끌면 크기"),12,true);
+            var hint=UI.Text(L.P("Drag to draw · drag inside to move · drag a corner or a side to resize",
+                "끌어서 그리기 · 안쪽을 끌면 옮기기 · 모서리나 변을 끌면 크기"),12,true);
             hint.TextWrapping=TextWrapping.Wrap;hint.Margin=new Thickness(0,6,0,0);
             rows.Children.Add(hint);
             Menu.Child=rows;Menu.Width=365;Menu.CornerRadius=new CornerRadius(8);
@@ -454,12 +489,16 @@ namespace LoveMyShelf {
             under.Data=box;line.Data=box;
             line.StrokeDashArray=editing?null:new DoubleCollection {4,3};
             if(editing) {
-                var corners=new GeometryGroup();
-                foreach(var sx in new[]{-1,1})foreach(var sy in new[]{-1,1}) {
+                var marks=new GeometryGroup();
+                Action<int,int> mark=(sx,sy)=>{
                     var at=middle+Turned(new Vector(sx*size.Width/2,sy*size.Height/2),tilt);
-                    corners.Children.Add(new RectangleGeometry(new Rect(at.X-5,at.Y-5,10,10)));
-                }
-                grips.Data=corners;
+                    marks.Children.Add(new RectangleGeometry(new Rect(at.X-5,at.Y-5,10,10)));
+                };
+                foreach(var sx in new[]{-1,1})foreach(var sy in new[]{-1,1})mark(sx,sy);
+                // The middle of each side, when the side is long enough to show it apart from the corners.
+                if(size.Height>=36){mark(-1,0);mark(1,0);}
+                if(size.Width>=36){mark(0,-1);mark(0,1);}
+                grips.Data=marks;
             } else grips.Data=null;
         }
         void ShowNumbers(DrawnArea a) {
