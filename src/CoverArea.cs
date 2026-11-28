@@ -42,7 +42,10 @@ namespace LoveMyShelf {
     internal sealed class CoverAreaLayer : Grid {
         readonly Func<AreaView?> view;
         readonly Canvas canvas=new Canvas {IsHitTestVisible=false};
-        readonly Path shade=new Path {Fill=new SolidColorBrush(Color.FromArgb(0x78,0,0,0))};
+        readonly Path shade=new Path();
+        static readonly Brush DimDrawing=Dim(0x78),DimDone=Dim(0x99);
+        static Brush Dim(byte alpha) {var b=new SolidColorBrush(Color.FromArgb(alpha,0,0,0));b.Freeze();return b;}
+        readonly Button done;
         // "View cut area large": everything outside the box is black, so only the box plays.
         readonly Path mask=new Path {Fill=Brushes.Black};
         readonly Path under=new Path {Stroke=new SolidColorBrush(Color.FromArgb(0xB0,0,0,0)),StrokeThickness=4};
@@ -89,6 +92,12 @@ namespace LoveMyShelf {
             this.view=view;
             canvas.Children.Add(mask);canvas.Children.Add(shade);canvas.Children.Add(under);canvas.Children.Add(line);canvas.Children.Add(grips);
             Children.Add(canvas);
+            // Above the large view's click surface, so a click on it never starts a new box. It never takes the keys.
+            done=UI.Btn(L.P("✓ Done drawing","✓ 다 그렸어요"),()=>StopEditing(),true);
+            done.Padding=new Thickness(10,2,10,3);done.MinHeight=28;done.MinWidth=0;done.FontSize=12.5;done.Focusable=false;
+            done.HorizontalAlignment=HorizontalAlignment.Left;done.VerticalAlignment=VerticalAlignment.Top;
+            done.ToolTip="Enter";done.Visibility=Visibility.Collapsed;
+            Children.Add(done);
             var prefs=CropSurface.Prefs;
             locked=prefs!=null && prefs.CropLock;
             if(locked)shape=KeptShape();
@@ -481,13 +490,16 @@ namespace LoveMyShelf {
             mask.Data=shows && enlarged?new CombinedGeometry(GeometryCombineMode.Exclude,
                 new RectangleGeometry(new Rect(-1,-1,Math.Max(ActualWidth,v.Room.Right)+2,Math.Max(ActualHeight,v.Room.Bottom)+2)),Box(middle,size,tilt)):null;
             if(!shows || enlarged) {
-                shade.Data=under.Data=line.Data=grips.Data=null;return;
+                shade.Data=under.Data=line.Data=grips.Data=null;done.Visibility=Visibility.Collapsed;return;
             }
             var box=Box(middle,size,tilt);
-            // Dimmed outside only while drawing, so the picture is easy to watch otherwise.
-            shade.Data=editing?new CombinedGeometry(GeometryCombineMode.Exclude,new RectangleGeometry(v.Room),box):null;
+            // Outside the box is dimmed, and once drawing is done more so, as in the cover editor, with the line unbroken
+            // (2026-11-28 user: "when Done drawing is pressed the box's line must be unbroken and the outside dark, so you
+            // can see what it will feel like cut"). While drawing it is lighter, so the picture to draw on still shows.
+            shade.Fill=editing?DimDrawing:DimDone;
+            shade.Data=new CombinedGeometry(GeometryCombineMode.Exclude,new RectangleGeometry(v.Room),box);
             under.Data=box;line.Data=box;
-            line.StrokeDashArray=editing?null:new DoubleCollection {4,3};
+            PlaceDone(v.Room,box.Bounds);
             if(editing) {
                 var marks=new GeometryGroup();
                 Action<int,int> mark=(sx,sy)=>{
@@ -500,6 +512,25 @@ namespace LoveMyShelf {
                 if(size.Width>=36){mark(0,-1);mark(0,1);}
                 grips.Data=marks;
             } else grips.Data=null;
+        }
+        // [✓ Done drawing] next to the box while drawing (2026-11-28 user: "there's no Done drawing button when I'm
+        // done"; the bar stays down while drawing): under the box at its right, else above it, else inside its bottom
+        // right corner. Out of the corner grip's reach, and hidden while the box is being dragged.
+        void PlaceDone(Rect room,Rect bounds) {
+            if(!editing || grip!=Grip.None){done.Visibility=Visibility.Collapsed;return;}
+            done.Visibility=Visibility.Visible;
+            done.Measure(new Size(Double.PositiveInfinity,Double.PositiveInfinity));
+            var m=done.Margin; // the desired size counts the margin it was placed with last time
+            Size s=new Size(Math.Max(0,done.DesiredSize.Width-m.Left-m.Right),Math.Max(0,done.DesiredSize.Height-m.Top-m.Bottom));
+            if(s.Width<=0 || s.Height<=0)s=new Size(120,30);
+            const double gap=GripReach+1,edge=4;
+            double x=Math.Max(room.Left+edge,Math.Min(room.Right-s.Width-edge,bounds.Right-s.Width));
+            double y=bounds.Bottom+gap;
+            if(y+s.Height>room.Bottom-edge) {
+                y=bounds.Top-gap-s.Height;
+                if(y<room.Top+edge)y=Math.Max(room.Top+edge,Math.Min(room.Bottom-s.Height-edge,bounds.Bottom-gap-s.Height));
+            }
+            done.Margin=new Thickness(x,y,0,0);
         }
         void ShowNumbers(DrawnArea a) {
             Action<TextBox,double> put=(box,value)=>{if(numbersTyped==null && !box.IsKeyboardFocusWithin)box.Text=value.ToString("0.#",CultureInfo.InvariantCulture);};
