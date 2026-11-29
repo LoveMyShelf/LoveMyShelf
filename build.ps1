@@ -14,6 +14,8 @@ if (-not (Test-Path -LiteralPath $framework)) {
 $references = @("System.dll", "System.Core.dll", "System.Data.dll", "System.Xml.dll", "System.Xml.Linq.dll", "System.Drawing.dll", "System.Windows.Forms.dll", "System.Xaml.dll", "WPF\PresentationCore.dll", "WPF\PresentationFramework.dll", "WPF\WindowsBase.dll")
 $arguments = @("/nologo", "/target:winexe", "/platform:anycpu", "/optimize+", "/codepage:65001", "/main:LoveMyShelf.Program", "/out:$compileTo", "/win32manifest:$source\app.manifest", "/resource:$source\Theme.xaml,LoveMyShelf.Theme.xaml", "/resource:$source\release-notes.xml,LoveMyShelf.release-notes.xml")
 foreach ($reference in $references) { $arguments += "/reference:" + (Join-Path $framework $reference) }
+# Pictures for the news page (release-notes.xml image=...), built in as LoveMyShelf.news.<file name>.
+foreach ($picture in @(Get-ChildItem -LiteralPath (Join-Path $source 'news') -File -ErrorAction SilentlyContinue)) { $arguments += "/resource:$($picture.FullName),LoveMyShelf.news.$($picture.Name)" }
 # The Windows share window comes from Windows Runtime metadata that ships with Windows 10 and 11.
 $winmd = Join-Path $env:WINDIR "System32\WinMetadata"
 foreach ($reference in @("Windows.ApplicationModel.winmd", "Windows.Foundation.winmd", "Windows.Storage.winmd")) { $arguments += "/reference:" + (Join-Path $winmd $reference) }

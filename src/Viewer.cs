@@ -36,6 +36,12 @@ namespace LoveMyShelf {
             IsHitTestVisible=false,Visibility=Visibility.Collapsed,
             Effect=new System.Windows.Media.Effects.DropShadowEffect {Color=Colors.Black,BlurRadius=5,ShadowDepth=1,Direction=315,Opacity=0.95}};
         readonly DispatcherTimer cornerNoteTimer=new DispatcherTimer {Interval=TimeSpan.FromSeconds(1.6)};
+        // The tip that the folder window can be minimized, which can be clicked (2026-11-29 user: it went away too fast,
+        // and moving up to click it brought the title bar down over it). The same see-through text as the notes, but it
+        // stays 10 seconds, holds while the mouse is on it, and keeps the full screen title bar up out of its way.
+        readonly Border minimizeTip=new Border {Background=Brushes.Transparent,Padding=new Thickness(16,12,16,18),
+            HorizontalAlignment=HorizontalAlignment.Left,Cursor=Cursors.Hand,Visibility=Visibility.Collapsed};
+        readonly DispatcherTimer minimizeTipTimer=new DispatcherTimer {Interval=TimeSpan.FromSeconds(10)};
         // Loading and errors while there is no picture yet: the same see-through line, staying until it isn't needed.
         readonly TextBlock cornerStatus=new TextBlock {FontSize=14,Foreground=Brushes.White,Opacity=0.7,TextWrapping=TextWrapping.NoWrap,
             Margin=new Thickness(16,4,16,12),IsHitTestVisible=false,Visibility=Visibility.Collapsed,
@@ -429,8 +435,11 @@ namespace LoveMyShelf {
             TextOptions.SetTextFormattingMode(cornerNote,TextFormattingMode.Ideal);
             TextOptions.SetTextFormattingMode(infoText,TextFormattingMode.Ideal);
             // The file information (Tab) sits at the top left with the short notes under it, so a note never moves it.
-            var corner=new StackPanel {HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,IsHitTestVisible=false};
+            // Only the minimize tip in it can be clicked; the rest lets the mouse through to the picture.
+            var corner=new StackPanel {HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top};
+            infoText.IsHitTestVisible=false;
             corner.Children.Add(infoText);corner.Children.Add(cornerNote);corner.Children.Add(cornerStatus);
+            BuildMinimizeTip();corner.Children.Add(minimizeTip);
             // The notices that used to be cards (box cleared, upscaling started, loading, errors) are corner text too.
             status.Redirect=(text,stays)=>{
                 if(text==null){cornerStatus.Visibility=Visibility.Collapsed;return;}
@@ -447,7 +456,7 @@ namespace LoveMyShelf {
             };
             fromCollection=gallery!=null && gallery.ShowingAllCrops;
             Closing+=delegate {CloseAreaPopup();};
-            Closed+=delegate {deletedArea=null;infoTimer.Stop();holdTimer.Stop();if(keyPanel!=null)keyPanel.IsOpen=false;};
+            Closed+=delegate {deletedArea=null;infoTimer.Stop();holdTimer.Stop();minimizeTipTimer.Stop();if(keyPanel!=null)keyPanel.IsOpen=false;};
             cornerNoteTimer.Tick+=delegate {
                 cornerNoteTimer.Stop();
                 var fade=new System.Windows.Media.Animation.DoubleAnimation(0,TimeSpan.FromMilliseconds(250));
@@ -625,7 +634,8 @@ namespace LoveMyShelf {
                 string job=ViewerKeys.ActionFor(key);
                 // A key the person chose (Enter, Tab, …) is used up even when its job can't run right now, so it
                 // doesn't press a focused button or move the focus instead. The first keys behave as they always did.
-                if(job!=null && Keyboard.Modifiers==ModifierKeys.None && !ViewerKeys.IsFirstKey(job,key))e.Handled=true;
+                // A key chosen with Shift, Ctrl or Alt (2026-11-29) is found with them, so the jobs below don't look at them.
+                if(job!=null && !ViewerKeys.IsFirstKey(job,key,Keyboard.Modifiers))e.Handled=true;
                 switch(job) {
                     case "back":case "forward":
                         // ← → skip by the chosen number of seconds. Like PotPlayer: Ctrl 30 s, Shift 1 minute, Ctrl+Alt 5 minutes
@@ -636,10 +646,10 @@ namespace LoveMyShelf {
                         if(!motion || draggingVideo || resumeAfterDrag)return;
                         Skip(job.StartsWith("back")?-1:1,job.EndsWith("300")?300:job.EndsWith("60")?60:30);break;
                     case "previous":case "next":
-                        if(forCrop || Keyboard.Modifiers!=ModifierKeys.None)return;
+                        if(forCrop)return;
                         Navigate(job=="previous"?-1:1);break;
                     case "sceneBack":case "sceneForward":
-                        if(!motion || Keyboard.Modifiers!=ModifierKeys.None)return;
+                        if(!motion)return;
                         StepFrame(job=="sceneBack"?-1:1);break;
                     case "brighter":case "darker":
                         if(!motion)return;
@@ -666,35 +676,36 @@ namespace LoveMyShelf {
                         if(!motion || mpv==null)return;
                         ShiftSound(job=="audioReset"?0:job=="audioEarlier"?-0.1:0.1);break;
                     case "play":
-                        if(Keyboard.Modifiers!=ModifierKeys.None)return;
                         if(!e.IsRepeat){if(motion)SetPaused(!paused);else if(!WantsCrop)Primary();}break;
                     case "faster":case "slower":case "speedReset":
                         // Like PotPlayer: C faster, X slower by 0.1, Z back to normal.
-                        if(!motion || Keyboard.Modifiers!=ModifierKeys.None)return;
+                        if(!motion)return;
                         double newRate=job=="speedReset"?1:Math.Round(rate+(job=="faster"?0.1:-0.1),1);
                         SetRate(Math.Max(0.2,Math.Min(4,newRate)));
                         ShowCornerNote(L.F("Playback speed {0:0.0}×",rate));
                         break;
                     case "volumeUp":case "volumeDown":
                         // Like PotPlayer and YouTube: ↑ ↓ change the volume by 5; held down, it keeps going.
-                        if(!motion || !volume.IsEnabled || Keyboard.Modifiers!=ModifierKeys.None)return;
+                        if(!motion || !volume.IsEnabled)return;
                         muted=false;
                         volume.Value=Math.Max(0,Math.Min(100,Math.Round(volume.Value/5)*5+(job=="volumeUp"?5:-5)));
                         ApplyAudio();
                         ShowCornerNote(L.F("Volume {0}%",(int)volume.Value));break;
                     case "mute":
                         // M turns the sound off and on again, like PotPlayer; the volume itself stays as it was.
-                        if(!motion || !volume.IsEnabled || Keyboard.Modifiers!=ModifierKeys.None || e.IsRepeat)return;
+                        if(!motion || !volume.IsEnabled || e.IsRepeat)return;
                         muted=!muted;ApplyAudio();
                         ShowCornerNote(muted?L.T("Sound off"):L.F("Volume {0}%",(int)volume.Value));break;
                     case "double":
                         // Straight to 2×, and from 2× back to 1×: the same key as in Make GIF cover.
-                        if(!motion || Keyboard.Modifiers!=ModifierKeys.None || e.IsRepeat)return;
+                        if(!motion || e.IsRepeat)return;
                         ToggleDoubleRate();break;
                     case "clearVoice":
-                        if(!motion || !clearVoiceReady || Keyboard.Modifiers!=ModifierKeys.None || e.IsRepeat)return;
+                        if(!motion || !clearVoiceReady || e.IsRepeat)return;
                         ToggleClearVoice();break;
-                    case "turn90": // Alt+K, like PotPlayer (small turns are in the controls window)
+                    case "turnLeft":case "turnRight": // A / S, by the degrees in Guide & Options; held down it keeps turning
+                        Turn(job=="turnLeft"?-1:1,e.IsRepeat);break;
+                    case "turn90": // Alt+K, like PotPlayer
                         if(e.IsRepeat)return;
                         TurnQuarter();break;
                     case "zoomIn":case "zoomOut":
@@ -711,14 +722,14 @@ namespace LoveMyShelf {
                         if(e.IsRepeat)return;
                         Close();break;
                     case "recycle":
-                        if(Keyboard.Modifiers!=ModifierKeys.None || e.IsRepeat)return;
+                        if(e.IsRepeat)return;
                         RecycleCurrent();break;
                     case "info":
-                        if(forCrop || Keyboard.Modifiers!=ModifierKeys.None || e.IsRepeat)return;
+                        if(forCrop || e.IsRepeat)return;
                         ToggleInfo();break;
                     case "partStart":case "partEnd":
                         // Like PotPlayer's A-B repeat: [ marks where the GIF cover's part starts, ] where it ends.
-                        if(!motion || Keyboard.Modifiers!=ModifierKeys.None || e.IsRepeat)return;
+                        if(!motion || e.IsRepeat)return;
                         MarkPart(job=="partStart"?1:2);break;
                     case "partCycle": // \ (₩ on a Korean keyboard): start here, then the end (it repeats), then clear
                         if(!motion || e.IsRepeat)return;
@@ -727,10 +738,10 @@ namespace LoveMyShelf {
                         if(!motion || e.IsRepeat)return;
                         ClearPart();break;
                     case "quickGif": // Enter: the part becomes a GIF cover in the background (QuickGif.cs)
-                        if(!motion || Keyboard.Modifiers!=ModifierKeys.None || e.IsRepeat)return;
+                        if(!motion || e.IsRepeat)return;
                         QuickGif();break;
                     case "capture": // / next to the arrow keys (and the one on the number pad)
-                        if(!motion || Keyboard.Modifiers!=ModifierKeys.None || e.IsRepeat)return;
+                        if(!motion || e.IsRepeat)return;
                         CaptureFrame();break;
                     default:return;
                 } e.Handled=true;
@@ -1761,7 +1772,7 @@ namespace LoveMyShelf {
             row(L.T("Rotation"),new[]{undoable("",()=>Tuple.Create(turn,zoom,pan),v=>{
                     var was=(Tuple<int,double,Vector>)v;LeaveAreaView();turn=was.Item1;zoom=was.Item2;pan=was.Item3;ShowTurn();
                     ShowCornerNote(turn==0?L.T("Rotation: normal"):L.F("Rotation {0}°",turn>180?turn-360:turn));
-                },ResetTurn),key("↺",()=>Turn(-1,holdRepeating),true),key("↻",()=>Turn(1,holdRepeating),true),key("Alt+K  90°",()=>{if(!holdRepeating)TurnQuarter();},true)});
+                },ResetTurn),key("A  ↺",()=>Turn(-1,holdRepeating),true),key("S  ↻",()=>Turn(1,holdRepeating),true),key("Alt+K  90°",()=>{if(!holdRepeating)TurnQuarter();},true)});
             row(L.T("Zoom (wheel)"),new[]{undoable("Num 5  ",()=>Tuple.Create(zoom,pan),v=>{
                     var was=(Tuple<double,Vector>)v;LeaveAreaView();zoom=was.Item1;pan=was.Item2;ApplyZoom();
                     ShowCornerNote(zoom==1?L.T("Zoom: normal"):L.F("Zoom {0:0.0}×",zoom));
@@ -1852,6 +1863,42 @@ namespace LoveMyShelf {
         void ShowCornerNote(string text) {
             cornerNote.Text=text;cornerNote.BeginAnimation(OpacityProperty,null);cornerNote.Opacity=CornerOpacity;
             cornerNote.Visibility=Visibility.Visible;cornerNoteTimer.Stop();cornerNoteTimer.Start();
+        }
+        // Said once each time LoveMyShelf runs, when a video starts while the folder window is still up (GalleryWindow.TakeMinimizeTip).
+        void BuildMinimizeTip() {
+            var text=new TextBlock {FontSize=15,FontWeight=FontWeights.SemiBold,Foreground=Brushes.White,TextWrapping=TextWrapping.Wrap,MaxWidth=720,
+                Effect=new System.Windows.Media.Effects.DropShadowEffect {Color=Colors.Black,BlurRadius=5,ShadowDepth=1,Direction=315,Opacity=0.95}};
+            TextOptions.SetTextFormattingMode(text,TextFormattingMode.Ideal);
+            text.Inlines.Add(new Run(L.P("Minimize the folder window and LoveMyShelf uses less memory.","폴더 창을 최소화해 두면 LoveMyShelf가 메모리를 덜 써요.")+"  "));
+            text.Inlines.Add(new Underline(new Run(L.P("Minimize it now","지금 최소화하기"))));
+            minimizeTip.Child=text;
+            AutomationProperties.SetName(minimizeTip,L.P("Minimize the folder window","폴더 창 최소화"));
+            minimizeTipTimer.Tick+=delegate {
+                minimizeTipTimer.Stop();
+                var fade=new System.Windows.Media.Animation.DoubleAnimation(0,TimeSpan.FromMilliseconds(250));
+                fade.Completed+=delegate {if(!minimizeTipTimer.IsEnabled && !minimizeTip.IsMouseOver)HideMinimizeTip();};
+                minimizeTip.BeginAnimation(OpacityProperty,fade);
+            };
+            // The mouse on it holds it, fully drawn; off it, the 10 seconds start again.
+            minimizeTip.MouseEnter+=delegate {
+                minimizeTipTimer.Stop();minimizeTip.BeginAnimation(OpacityProperty,null);minimizeTip.Opacity=1;RefreshFullscreenControls();
+            };
+            minimizeTip.MouseLeave+=delegate {
+                if(minimizeTip.Visibility!=Visibility.Visible)return;
+                minimizeTip.Opacity=CornerOpacity;minimizeTipTimer.Stop();minimizeTipTimer.Start();
+            };
+            minimizeTip.MouseLeftButtonDown+=(s,e)=>e.Handled=true;
+            minimizeTip.MouseLeftButtonUp+=(s,e)=>{e.Handled=true;HideMinimizeTip();GalleryWindow.MinimizeAll();};
+        }
+        void OfferMinimize() {
+            minimizeTip.BeginAnimation(OpacityProperty,null);minimizeTip.Opacity=CornerOpacity;
+            minimizeTip.Visibility=Visibility.Visible;
+            minimizeTipTimer.Stop();minimizeTipTimer.Start();
+        }
+        void HideMinimizeTip() {
+            minimizeTipTimer.Stop();minimizeTip.BeginAnimation(OpacityProperty,null);
+            minimizeTip.Visibility=Visibility.Collapsed;
+            RefreshFullscreenControls();
         }
         static void LabelControl(Control control,string label) {
             AutomationProperties.SetName(control,label);control.ToolTip=label;
@@ -2111,7 +2158,8 @@ namespace LoveMyShelf {
             bool inside=new Rect(RenderSize).Contains(pointer);
             // While a where-to-cut box is being drawn the title bar stays up, so a box can start at the very top
             // (2026-11-28 user: "when I move the mouse up to draw from the top, the title bar comes down and blocks it").
-            bool nearTitle=inside && pointer.Y<=topDistance && !coverArea.Editing;
+            // Nor while the mouse is on the minimize tip at the top left, so the bar doesn't come down over it as it is clicked.
+            bool nearTitle=inside && pointer.Y<=topDistance && !coverArea.Editing && !minimizeTip.IsMouseOver;
             bool nearPanel=inside && ActualHeight-pointer.Y<=Math.Max(bottomDistance,panel.ActualHeight);
             if(fullscreen)titleBar.Visibility=nearTitle || titleBar.IsMouseCaptureWithin?Visibility.Visible:Visibility.Collapsed;
             // In a window the bar also stays while a video is paused (there is nothing to watch move under it).
@@ -2695,7 +2743,7 @@ namespace LoveMyShelf {
                 StartTransport(length);ReadyMotion();
                 subtitlesReady=true;
                 AttachSubtitle(path,player);
-                if(home!=null && !forCrop)home.TipMinimize();
+                if(home!=null && !forCrop && home.TakeMinimizeTip())OfferMinimize();
             };
             player.VideoChanged+=delegate {
                 if(mpv!=player)return;

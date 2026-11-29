@@ -785,12 +785,13 @@ namespace LoveMyShelf {
                 L.P("GIF covers are now made as WebP, at high picture quality, 30 pictures a second and 1280 pixels tall. They are much smoother and sharper than before, so try making one. If you don't like it, you can change it any time, and you can type in the numbers you want. [See the settings] opens them.","이제 GIF 표지를 WebP · 화질 높게 · 1초에 30장 · 세로 1280픽셀로 만들어요. 전보다 훨씬 부드럽고 선명하니 한 번 만들어 보세요. 마음에 안 들면 언제든 바꿀 수 있고, 원하는 숫자를 직접 넣을 수도 있어요. [설정 보기]를 누르면 그 설정이 열려요."),
                 ()=>GuideWindow.Open(this,"gif","gifFormat"),NoticeKind.Info,true,15,L.P("See the settings","설정 보기"))),DispatcherPriority.ApplicationIdle);
         }
-        // Said once each time LoveMyShelf runs, when a video opens while a folder window is still up.
-        internal void TipMinimize() {
-            if(minimizeTipShown || !IsVisible || WindowState==WindowState.Minimized)return;
+        // Said once each time LoveMyShelf runs, when a video opens while a folder window is still up. The large view says
+        // it itself, as a line in its corner that can be clicked (Viewer.OfferMinimize): a notice from here would only
+        // show its title there for a moment.
+        internal bool TakeMinimizeTip() {
+            if(minimizeTipShown || !IsVisible || WindowState==WindowState.Minimized)return false;
             minimizeTipShown=true;
-            Notify(L.T("Watching only the video?"),L.P("Minimize the folder window and LoveMyShelf uses less memory.","폴더 창을 최소화해 두면 LoveMyShelf가 메모리를 덜 써요."),
-                MinimizeAll,NoticeKind.Info,false,8,L.P("Minimize it now","지금 최소화하기"));
+            return true;
         }
         // Where the subtitle explorer was left, for every window.
         internal void SaveSubtitleBounds(string bounds) {
@@ -2007,7 +2008,7 @@ namespace LoveMyShelf {
                 other.settings.MonitorSpeakers=new Dictionary<string,SpeakerChoice>(updated.MonitorSpeakers,StringComparer.OrdinalIgnoreCase);
                 other.settings.SubtitleScale=updated.SubtitleScale;other.settings.GifAutoMake=updated.GifAutoMake;other.settings.GifMakeDelayMs=updated.GifMakeDelayMs;
                 other.settings.WebpEffort=updated.WebpEffort;other.settings.UpscaleGpu=updated.UpscaleGpu;
-                other.settings.Shortcuts=new Dictionary<string,System.Windows.Input.Key>(updated.Shortcuts,StringComparer.Ordinal);
+                other.settings.Shortcuts=new Dictionary<string,ViewerKeys.Shortcut>(updated.Shortcuts,StringComparer.Ordinal);
                 if(changedNames)other.settings.TileNames=updated.TileNames;
                 if(changedTimes){other.settings.CoverTimes=updated.CoverTimes;other.CoverMarksSoon();}
                 if(changedLayout) {

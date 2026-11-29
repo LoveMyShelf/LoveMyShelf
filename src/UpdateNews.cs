@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 
 namespace LoveMyShelf {
@@ -92,17 +93,42 @@ namespace LoveMyShelf {
         // Also used by the "Version and what's new" page in Guide & Options.
         // Everything stays open: nothing is folded away behind a "more" button.
         internal static void AddItems(StackPanel page,ReleaseNote note) {
-            var star=note.Items.FirstOrDefault(i=>i.Star);
+            foreach(var notice in note.Items.Where(i=>i.Notice))page.Children.Add(NoticeBlock(notice));
+            var star=note.Items.FirstOrDefault(i=>i.Star && !i.Notice);
             if(star!=null)page.Children.Add(StarCard(star));
             AddGroup(page,note,"new",K("New","새로 생겼어요"),star);
             AddGroup(page,note,"better",K("Easier to use","더 편해졌어요"),star);
             AddGroup(page,note,"fixed",K("Fixed","고쳤어요"),star);
         }
         static void AddGroup(StackPanel page,ReleaseNote note,string group,string label,ReleaseItem star) {
-            var items=note.Items.Where(i=>i.Group==group && i!=star).ToList();
+            var items=note.Items.Where(i=>i.Group==group && i!=star && !i.Notice).ToList();
             if(items.Count==0)return;
             var heading=Wrapped(label,14,"Accent");heading.FontWeight=FontWeights.Bold;heading.Margin=new Thickness(0,22,0,0);page.Children.Add(heading);
             for(int i=0;i<items.Count;i++)page.Children.Add(Row(items[i],i<items.Count-1,false));
+        }
+        // A word from the maker, first and in large letters (2026-11-29 user: "업데이트창 최상단에 매우 큰 글씨로 … 그대로 기재").
+        // The lines stay exactly as written, blank lines too, and [ ] are plain letters here, not button chips.
+        static UIElement NoticeBlock(ReleaseItem item) {
+            var stack=new StackPanel {Margin=new Thickness(0,14,0,8)};
+            var picture=NoticePicture(item.Image);
+            if(picture!=null)stack.Children.Add(picture);
+            var title=Wrapped(K(item.TitleEn,item.TitleKo),28,"Text");title.FontWeight=FontWeights.Bold;stack.Children.Add(title);
+            var body=Wrapped(K(item.TextEn,item.TextKo),20,"Text");body.Margin=new Thickness(0,10,0,0);stack.Children.Add(body);
+            var line=new Border {Height=1,Margin=new Thickness(0,26,0,0)};line.SetResourceReference(Border.BackgroundProperty,"Line");
+            stack.Children.Add(line);
+            return stack;
+        }
+        static UIElement NoticePicture(string name) {
+            if(String.IsNullOrEmpty(name))return null;
+            try {
+                using(var stream=typeof(UpdateNewsWindow).Assembly.GetManifestResourceStream("LoveMyShelf.news."+name)) {
+                    if(stream==null)return null;
+                    var bitmap=new BitmapImage();
+                    bitmap.BeginInit();bitmap.CacheOption=BitmapCacheOption.OnLoad;bitmap.StreamSource=stream;bitmap.EndInit();bitmap.Freeze();
+                    return new Image {Source=bitmap,Stretch=Stretch.Uniform,StretchDirection=StretchDirection.DownOnly,MaxHeight=460,
+                        HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,0,0,16)};
+                }
+            } catch(Exception) {return null;}
         }
         // The version's main item, in a soft blue card at the top.
         static UIElement StarCard(ReleaseItem item) {

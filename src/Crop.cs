@@ -763,7 +763,7 @@ namespace LoveMyShelf {
                 if(saving){e.Handled=true;return;}
                 if(AdjustRow.OwnsKey(e))return;
                 if(drawPanel.HandleKey(e,true)){e.Handled=true;return;}
-                var key=e.Key==Key.ImeProcessed?e.ImeProcessedKey:e.Key;
+                var key=e.Key==Key.ImeProcessed?e.ImeProcessedKey:e.Key==Key.System?e.SystemKey:e.Key; // Alt+key too, as a chosen shortcut can be
                 // Typing a width or height: the arrows, letters and numbers stay in the box.
                 if(Keyboard.FocusedElement is TextBox && key!=Key.Escape && key!=Key.F1)return;
                 if(key==Key.F1){GuideWindow.Open(this,previousFrame!=null?"video":"editor");e.Handled=true;return;}

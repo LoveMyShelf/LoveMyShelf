@@ -214,12 +214,12 @@ namespace LoveMyShelf {
         // the first card says so.
         ViewerKeys.Command waitingFor;            // the row waiting for a key to be pressed
         ViewerKeys.Command clashFor,clashWith;    // a key that is already used: the row, and the job that has the key
-        Key clashKey;
+        ViewerKeys.Shortcut clashKey;
         string keyNote;                           // a short line under the row waiting for a key (a key that can't be used)
         // [Reset] works both ways (2026-11-27 user): after [Put all keys back] or a row's [Reset], [Undo] brings back the
         // keys from just before. Kept here, since the page is drawn again after every change. Choosing a key forgets them.
-        Dictionary<string,Key> keysBeforeReset;
-        Tuple<string,Key> keyBeforeReset;          // the action id and the key it had before its row's [Reset]
+        Dictionary<string,ViewerKeys.Shortcut> keysBeforeReset;
+        Tuple<string,ViewerKeys.Shortcut> keyBeforeReset; // the action id and the key it had before its row's [Reset]
 
         void DrawAdvanced() {
             var prefs=Prefs;
@@ -237,7 +237,7 @@ namespace LoveMyShelf {
                 T("A change applies right away, also to large views that are already open.","바꾼 키는 바로 적용돼요. 이미 열려 있는 크게 보기 창에도요."),
                 T("{{Esc}} (close), {{F1}} (guide) and {{F11}} (full screen) can't be changed, so you can always find your way back.",
                   "{{Esc}}(닫기), {{F1}}(설명서), {{F11}}(전체 화면)은 바꿀 수 없어요. 어떻게 바꿔도 돌아갈 길이 남아 있게요."),
-                T("Only single keys can be used, not keys pressed together with Ctrl, Alt or Shift.","Ctrl·Alt·Shift와 함께 누르는 키는 쓸 수 없고, 키 하나만 쓸 수 있어요."),
+                T("The keys are taken as you press them: one key alone, or together with Ctrl, Alt or Shift. A key that starts with Ctrl or Shift can become a single key too.","누른 그대로 단축키가 돼요. 키 하나만 눌러도 되고, Ctrl·Alt·Shift와 함께 눌러도 돼요. 처음에 Ctrl이나 Shift가 붙어 있던 키도 키 하나로 바꿀 수 있어요."),
                 T("If you get mixed up, [[Put all keys back]] at the bottom brings back the keys LoveMyShelf started with.",
                   "헷갈리면 맨 아래 [[모두 원래대로]]를 누르세요. 처음 정해진 키로 한 번에 돌아가요.")});
             cards.Children.Add(intro);
@@ -253,7 +253,7 @@ namespace LoveMyShelf {
             var resetAll=UI.Btn(canUndoAll?T("Undo reset","되돌리기"):T("Put all keys back","모두 원래대로"),()=>{
                 waitingFor=null;clashFor=null;keyNote=null;keyBeforeReset=null;
                 if(canUndoAll){var back=keysBeforeReset;keysBeforeReset=null;ChangeKeys(k=>{foreach(var pair in back)k[pair.Key]=pair.Value;});return;}
-                keysBeforeReset=new Dictionary<string,Key>(changed,StringComparer.Ordinal);
+                keysBeforeReset=new Dictionary<string,ViewerKeys.Shortcut>(changed,StringComparer.Ordinal);
                 ChangeKeys(k=>k.Clear());
             });
             if(canUndoAll)resetAll.ToolTip=T("Brings back the keys from just before [Put all keys back].","모두 원래대로 누르기 바로 전 키로 돌아가요.");
@@ -268,23 +268,23 @@ namespace LoveMyShelf {
             rows.Children.Add(saved);
             cards.Children.Add(list);
         }
-        FrameworkElement KeyRow(ViewerKeys.Command command,Dictionary<string,Key> changed) {
+        FrameworkElement KeyRow(ViewerKeys.Command command,Dictionary<string,ViewerKeys.Shortcut> changed) {
             var holder=new StackPanel {Margin=new Thickness(0,6,0,0)};
             var row=new DockPanel {LastChildFill=true};
-            Key now=ViewerKeys.KeyOf(changed,command);
-            bool isChanged=now!=command.Default,waiting=waitingFor==command;
+            var now=ViewerKeys.ShortcutOf(changed,command);
+            bool isChanged=now!=command.First,waiting=waitingFor==command;
             var right=new StackPanel {Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
             if(isChanged && !waiting) {
-                var back=UI.Btn(T("Reset","원래대로"),()=>{waitingFor=null;keyNote=null;keysBeforeReset=null;keyBeforeReset=Tuple.Create(command.Id,now);Give(command,command.Default);});
+                var back=UI.Btn(T("Reset","원래대로"),()=>{waitingFor=null;keyNote=null;keysBeforeReset=null;keyBeforeReset=Tuple.Create(command.Id,now);Give(command,command.First);});
                 back.FontSize=12;back.Margin=new Thickness(0,0,8,0);
-                back.ToolTip=T("Back to the first key: "+ViewerKeys.Label(command,command.Default),"처음 키로 되돌려요: "+ViewerKeys.Label(command,command.Default));
+                back.ToolTip=T("Back to the first key: "+ViewerKeys.Label(command.First),"처음 키로 되돌려요: "+ViewerKeys.Label(command.First));
                 right.Children.Add(back);
             }
             if(!isChanged && !waiting && keyBeforeReset!=null && keyBeforeReset.Item1==command.Id) {
                 var before=keyBeforeReset.Item2;
                 var undo=UI.Btn(T("Undo reset","되돌리기"),()=>{waitingFor=null;keyNote=null;keyBeforeReset=null;Give(command,before);});
                 undo.FontSize=12;undo.Margin=new Thickness(0,0,8,0);
-                undo.ToolTip=T("Back to the key from just before: "+ViewerKeys.Label(command,before),"바로 전 키로 돌아가요: "+ViewerKeys.Label(command,before));
+                undo.ToolTip=T("Back to the key from just before: "+ViewerKeys.Label(before),"바로 전 키로 돌아가요: "+ViewerKeys.Label(before));
                 right.Children.Add(undo);
             }
             // The key itself is the button: drawn like a keyboard key, with the accent border when it was changed.
@@ -292,11 +292,11 @@ namespace LoveMyShelf {
                 BorderThickness=new Thickness(isChanged || waiting?2:1),HorizontalContentAlignment=HorizontalAlignment.Center};
             chip.SetResourceReference(Control.BackgroundProperty,waiting?"Raised":"Paper");
             chip.SetResourceReference(Control.BorderBrushProperty,isChanged || waiting?"Accent":"StrongLine");
-            var chipText=UI.Text(waiting?T("Press a key…","키를 눌러 주세요…"):ViewerKeys.Label(command,now),13);
+            var chipText=UI.Text(waiting?T("Press a key…","키를 눌러 주세요…"):ViewerKeys.Label(now),13);
             chipText.FontWeight=FontWeights.SemiBold;chipText.HorizontalAlignment=HorizontalAlignment.Center;
             if(waiting || isChanged)chipText.SetResourceReference(TextBlock.ForegroundProperty,"Accent");
             chip.Content=chipText;
-            System.Windows.Automation.AutomationProperties.SetName(chip,command.Name+": "+ViewerKeys.Label(command,now));
+            System.Windows.Automation.AutomationProperties.SetName(chip,command.Name+": "+ViewerKeys.Label(now));
             chip.ToolTip=waiting?T("Press Esc to cancel","Esc를 누르면 취소돼요"):T("Click, then press the new key","누른 다음 새 키를 눌러 주세요");
             chip.Click+=delegate {
                 clashFor=null;keyNote=null;
@@ -309,7 +309,7 @@ namespace LoveMyShelf {
             name.Margin=new Thickness(0,0,12,0);
             if(isChanged) {
                 var both=new StackPanel {VerticalAlignment=VerticalAlignment.Center};both.Children.Add(name);
-                var was=UI.Text(T("Default: ","처음 키: ")+ViewerKeys.Label(command,command.Default),12,true);was.Margin=new Thickness(0,1,12,0);
+                var was=UI.Text(T("Default: ","처음 키: ")+ViewerKeys.Label(command.First),12,true);was.Margin=new Thickness(0,1,12,0);
                 both.Children.Add(was);row.Children.Add(both);
             } else row.Children.Add(name);
             holder.Children.Add(row);
@@ -324,16 +324,16 @@ namespace LoveMyShelf {
                 var box=new Border {CornerRadius=new CornerRadius(10),Padding=new Thickness(14,10,14,11),Margin=new Thickness(0,8,0,4),BorderThickness=new Thickness(1)};
                 box.SetResourceReference(Border.BackgroundProperty,"Paper");box.BorderBrush=new SolidColorBrush(NoticeLook.Amber);
                 var stack=new StackPanel();box.Child=stack;
-                Key mine=ViewerKeys.KeyOf(changed,command);
+                var mine=ViewerKeys.ShortcutOf(changed,command);
                 var other=clashWith;var key=clashKey;
                 // The number pad's / is an extra key of Capture: taking it leaves Capture its own / key.
-                Key theirs=ViewerKeys.KeyOf(changed,other);
+                var theirs=ViewerKeys.ShortcutOf(changed,other);
                 bool extra=theirs!=key;
                 var text=UI.Text(extra?
-                    T(ViewerKeys.Label(command,key)+" also works for “"+other.Name+"” now. Use it here instead? “"+other.Name+"” keeps "+ViewerKeys.Label(other,theirs)+".",
-                      ViewerKeys.Label(command,key)+" 키는 지금 ‘"+other.Name+"’에도 쓰고 있어요. 이쪽으로 가져올까요? ‘"+other.Name+"’은 "+ViewerKeys.Label(other,theirs)+" 키로 계속 쓸 수 있어요."):
-                    T(ViewerKeys.Label(command,key)+" is already used for “"+other.Name+"”. Swap them? Then “"+other.Name+"” moves to "+ViewerKeys.Label(other,mine)+".",
-                      ViewerKeys.Label(command,key)+" 키는 지금 ‘"+other.Name+"’에 쓰고 있어요. 서로 맞바꿀까요? 맞바꾸면 ‘"+other.Name+"’에는 "+ViewerKeys.Label(other,mine)+" 키가 들어가요."),13);
+                    T(ViewerKeys.Label(key)+" also works for “"+other.Name+"” now. Use it here instead? “"+other.Name+"” keeps "+ViewerKeys.Label(theirs)+".",
+                      ViewerKeys.Label(key)+" 키는 지금 ‘"+other.Name+"’에도 쓰고 있어요. 이쪽으로 가져올까요? ‘"+other.Name+"’은 "+ViewerKeys.Label(theirs)+" 키로 계속 쓸 수 있어요."):
+                    T(ViewerKeys.Label(key)+" is already used for “"+other.Name+"”. Swap them? Then “"+other.Name+"” moves to "+ViewerKeys.Label(mine)+".",
+                      ViewerKeys.Label(key)+" 키는 지금 ‘"+other.Name+"’에 쓰고 있어요. 서로 맞바꿀까요? 맞바꾸면 ‘"+other.Name+"’에는 "+ViewerKeys.Label(mine)+" 키가 들어가요."),13);
                 text.TextWrapping=TextWrapping.Wrap;stack.Children.Add(text);
                 var buttons=new StackPanel {Orientation=Orientation.Horizontal,Margin=new Thickness(0,8,0,0)};
                 var swap=UI.Btn(extra?T("Use it here","가져오기"):T("Swap them","맞바꾸기"),()=>{
@@ -362,29 +362,28 @@ namespace LoveMyShelf {
             }
             if(key==Key.Escape){waitingFor=null;keyNote=null;Redraw();return;}
             if(e.IsRepeat)return;
-            if(Keyboard.Modifiers!=ModifierKeys.None) {
-                keyNote=T("Keys pressed together with Ctrl, Alt or Shift can't be used. Press one key on its own.","Ctrl·Alt·Shift와 함께 누른 키는 쓸 수 없어요. 키 하나만 눌러 주세요.");
-                Redraw();return;
-            }
-            if(!ViewerKeys.CanUse(key)) {
+            // Taken as pressed: one key alone, or with Shift, Ctrl or Alt (2026-11-29 user).
+            var pressed=new ViewerKeys.Shortcut(key,Keyboard.Modifiers);
+            if(!ViewerKeys.CanUse(pressed)) {
                 keyNote=key==Key.F1 || key==Key.F11?T(ViewerKeys.Label(key)+" always opens the "+(key==Key.F1?"guide":"full screen")+", so it can't be used. Press another key.",
                         ViewerKeys.Label(key)+" 키는 언제나 "+(key==Key.F1?"설명서":"전체 화면")+"에 쓰여서 고를 수 없어요. 다른 키를 눌러 주세요."):
+                    ViewerKeys.CanUse(key)?T(ViewerKeys.Label(pressed)+" is used by Windows itself, so it can't be used. Press another key.",ViewerKeys.Label(pressed)+" 키는 Windows가 쓰는 키라 고를 수 없어요. 다른 키를 눌러 주세요."):
                     T("This key can't be used. Press another key.","이 키는 쓸 수 없어요. 다른 키를 눌러 주세요.");
                 Redraw();return;
             }
             waitingFor=null;keyNote=null;
-            Give(command,key);
+            Give(command,pressed);
         }
         // Gives a job a key, or first asks to swap when another job uses it (also when a row goes back to its first key).
-        void Give(ViewerKeys.Command command,Key key) {
+        void Give(ViewerKeys.Command command,ViewerKeys.Shortcut key) {
             clashFor=null;clashWith=null;
             var changed=Prefs.Shortcuts;
-            if(key==ViewerKeys.KeyOf(changed,command)){Redraw();return;}
+            if(key==ViewerKeys.ShortcutOf(changed,command)){Redraw();return;}
             var other=ViewerKeys.UsedBy(changed,key,command);
             if(other!=null){clashFor=command;clashWith=other;clashKey=key;Redraw();return;}
             ChangeKeys(k=>ViewerKeys.Set(k,command,key));
         }
-        void ChangeKeys(Action<Dictionary<string,Key>> change) {
+        void ChangeKeys(Action<Dictionary<string,ViewerKeys.Shortcut>> change) {
             var gallery=Gallery;
             if(gallery==null)return;
             gallery.TakeOverSettings(); // another folder window may have saved newer options since
@@ -1370,11 +1369,11 @@ namespace LoveMyShelf {
             ((Setting)video.Items.Last()).Lines=new[]{T("While watching a video or making a cover, E makes it brighter and W makes it darker. Each press of R moves to the next style. Soft (the usual one) brightens faces gently and brightly, and See in the dark lifts only the dark parts a lot, so things are easy to tell apart even in a very dark video. Milky brightens the whole screen as if laying a white veil over it. At +100 it turns all white. Q returns it to the original brightness, and moving to another file returns both to the start. Choose how much one press changes it.",
                 "영상을 보거나 표지를 만들 때 E를 누르면 밝아지고 W를 누르면 어두워져요. R을 누를 때마다 방식이 차례로 바뀌어요. 부드럽게(기본)는 얼굴을 은은하고 환하게 밝혀 주고, 어두운 곳 보기는 어두운 부분만 크게 들어 올려서 아주 어두운 영상에서도 물체가 잘 구분돼요. 뽀얗게는 화면 전체에 흰 막을 씌우듯 밝혀요. +100이면 하얗게 돼요. Q를 누르면 원래 밝기로 돌아오고, 다른 파일로 넘어가면 밝기와 방식이 모두 처음으로 돌아와요. 한 번 누를 때 얼마나 바뀔지 골라요.")};
             Typed((Setting)video.Items.Last(),"",1,20,1);
-            video.Items.Add(Numbers("rotationStep",T("How far should ↺ and ↻ turn the picture?","↺, ↻ 버튼으로 얼마나 회전할까요?"),new[]{1,5,10,15,30,45},10,
+            video.Items.Add(Numbers("rotationStep",T("How far should A and S (and ↺ ↻) turn the picture?","A, S 키(↺, ↻ 버튼)로 한 번에 얼마나 회전할까요?"),new[]{1,5,10,15,30,45},10,
                 p=>p.RotationStep,(p,v)=>p.RotationStep=v,v=>T(v+"°",v+"도"),
                 v=>v==1?T("Finest. But it can stutter","가장 세밀해요. 대신 버벅일 수 있어요"):v==10?T("Usual","보통"):v==45?T("Big","크게"):"",3));
-            ((Setting)video.Items.Last()).Lines=new[]{T("In the large view's controls window (right-click), ↻ turns the picture to the right and ↺ to the left, and [[Reset]] puts it back. Choose how many degrees one press turns it. Hold the button and it keeps turning, and it rests a moment at every 90°, so it is easy to stand the picture straight. {{Alt}} + {{K}} turns it a quarter at a time, like PotPlayer.",
-                "크게 보기 조작 창(오른쪽 클릭)에서 ↻를 누르면 오른쪽으로, ↺를 누르면 왼쪽으로 회전하고, [[원래대로]]를 누르면 돌아와요. 한 번 누를 때 몇 도씩 회전할지 골라요. 누르고 있으면 계속 돌고, 90도마다 잠깐 멈춰서 똑바로 세우기 쉬워요. {{Alt}}+{{K}}를 누르면 팟플레이어처럼 90도씩 돌아요."),
+            ((Setting)video.Items.Last()).Lines=new[]{T("In the large view, {{A}} turns the picture to the left and {{S}} to the right. ↺ and ↻ in the controls window (right-click) do the same, and [[Reset]] puts it back. Choose how many degrees one press turns it. Hold the key or the button and it keeps turning, and it rests a moment at every 90°, so it is easy to stand the picture straight. {{Alt}} + {{K}} turns it a quarter at a time, like PotPlayer.",
+                "크게 보기에서 {{A}}를 누르면 왼쪽으로, {{S}}를 누르면 오른쪽으로 회전해요. 조작 창(오른쪽 클릭)의 ↺, ↻ 버튼도 같고, [[원래대로]]를 누르면 돌아와요. 한 번 누를 때 몇 도씩 회전할지 골라요. 키나 버튼을 누르고 있으면 계속 돌고, 90도마다 잠깐 멈춰서 똑바로 세우기 쉬워요. {{Alt}}+{{K}}를 누르면 팟플레이어처럼 90도씩 돌아요."),
                 T("It is for getting a rough feel of how the picture would look turned, before you make a cover. A video rests as a still picture while it turns, and plays on from the same scene once you stop.",
                 "표지를 만들기 전에 돌리면 어떻게 보일지 대략 감을 잡는 용도예요. 영상은 돌리는 동안 그림으로 멈춰 있다가, 손을 떼면 같은 장면부터 다시 재생돼요.")};
             Typed((Setting)video.Items.Last(),T("degrees","도"),1,45,1);
@@ -1611,8 +1610,8 @@ namespace LoveMyShelf {
                       "같은 조작 창의 [[대비·채도·색 ▸]]을 누르면 조작 창이 닫히고 영상 오른쪽 위에 작은 패널이 열려요. 영상을 보면서 밝기·대비·채도·색 온도·선명하게를 바꿀 수 있고, 값을 바꾸는 동안에는 다른 줄이 흐려져요. 패널 이름 부분을 끌면 옮겨지고, 놓은 자리를 기억해요. [[자동]](또는 {{=}})을 누르면 지금 장면을 기준으로 영상 전체의 밝기와 색을 맞추고, 한 번 더 누르면 되돌려요. [[← 메뉴]]를 누르면 조작 창으로 돌아가고, Esc를 누르면 닫혀요. 파일은 그대로이고, 그 영상에서 만드는 표지는 같은 값으로 시작해요."),
                     T("Right-click the screen and the controls window opens. Every control is listed with its key, such as moving by scene (D, F), brightness (Q, W, E) and the GIF cover part ([, ], \\, Backspace, Enter), so you can look here when you can't remember a key. The keys follow PotPlayer wherever PotPlayer has the same thing. Clicking a button with the mouse does the same thing, and holding it down keeps it going.",
                       "화면을 오른쪽 클릭하면 조작 창이 열려요. 장면 이동(D, F), 밝기(Q, W, E), GIF 표지 구간([, ], \\, Backspace, Enter)처럼 모든 조작이 키와 함께 적혀 있어서, 키가 기억나지 않을 때 보면 돼요. 팟플레이어에 같은 기능이 있으면 팟플레이어와 같은 키예요. 버튼을 마우스로 눌러도 똑같이 동작하고, 누르고 있으면 계속 이어져요."),
-                    T("In the controls window, ↻ turns the picture to the right and ↺ to the left, a little at a time, and [[Reset]] puts it back; {{Alt}} + {{K}} turns it a quarter. When you start turning, a video stops on that scene and becomes a small picture that never touches the edges of the screen. A moment after you stop, it plays on from the same scene at that angle. Then roll the mouse wheel (or press {{Num +}} / {{Num −}}) to zoom in (up to 8×) or out, and drag (or {{Ctrl}} + number pad) to move the part you see. Both stay only while you look at that file. Click Make cover like this, and the seek-bar thumbnail, the scene list and the cover all show it the same way.",
-                      "조작 창의 ↻를 누르면 오른쪽으로, ↺를 누르면 왼쪽으로 조금씩 회전하고, [[원래대로]]를 누르면 돌아와요. {{Alt}}+{{K}}는 90도씩 돌려요. 회전을 시작하면 영상이 그 장면에서 멈추고, 돌려도 화면 끝에 닿지 않게 작은 그림이 돼요. 손을 떼고 잠시 뒤에는 그 각도로 같은 장면부터 다시 재생돼요. 그다음 마우스 휠(또는 숫자패드 +, −)로 확대하거나(최대 8배) 축소할 수 있고, 끌거나 {{Ctrl}}+숫자패드로 보이는 부분을 옮길 수 있어요. 둘 다 그 파일을 보는 동안만 유지돼요. 이 상태로 표지 만들기를 누르면 재생바 썸네일, 장면 고르기, 표지까지 똑같은 모습으로 이어져요."),
+                    T("{{A}} turns the picture to the left and {{S}} to the right, a little at a time (↺ and ↻ in the controls window do the same), and [[Reset]] in the controls window puts it back; {{Alt}} + {{K}} turns it a quarter. When you start turning, a video stops on that scene and becomes a small picture that never touches the edges of the screen. A moment after you stop, it plays on from the same scene at that angle. Then roll the mouse wheel (or press {{Num +}} / {{Num −}}) to zoom in (up to 8×) or out, and drag (or {{Ctrl}} + number pad) to move the part you see. Both stay only while you look at that file. Click Make cover like this, and the seek-bar thumbnail, the scene list and the cover all show it the same way.",
+                      "{{A}}를 누르면 왼쪽으로, {{S}}를 누르면 오른쪽으로 조금씩 회전해요(조작 창의 ↺, ↻도 같아요). 조작 창의 [[원래대로]]를 누르면 돌아와요. {{Alt}}+{{K}}는 90도씩 돌려요. 회전을 시작하면 영상이 그 장면에서 멈추고, 돌려도 화면 끝에 닿지 않게 작은 그림이 돼요. 손을 떼고 잠시 뒤에는 그 각도로 같은 장면부터 다시 재생돼요. 그다음 마우스 휠(또는 숫자패드 +, −)로 확대하거나(최대 8배) 축소할 수 있고, 끌거나 {{Ctrl}}+숫자패드로 보이는 부분을 옮길 수 있어요. 둘 다 그 파일을 보는 동안만 유지돼요. 이 상태로 표지 만들기를 누르면 재생바 썸네일, 장면 고르기, 표지까지 똑같은 모습으로 이어져요."),
                     T("Press {{Tab}} and the file information shows at the top left: the file name, which drive and folder it is in, its format and size, and for a video its picture size, fps and so on. Press it again to hide it.",
                       "{{Tab}}을 누르면 화면 왼쪽 위에 파일 정보가 나와요. 파일 이름, 어느 드라이브의 어느 폴더에 있는지, 형식과 용량, 영상이면 화면 크기와 fps 같은 것들이에요. 한 번 더 누르면 사라져요."),
                     T("Press {{Delete}} and the original file you are looking at goes to the Recycle Bin and the next file opens. There is no confirmation window, and you can restore it from the Windows Recycle Bin. A large view opened from ‘Cover collection’ doesn't delete originals.",
@@ -1785,7 +1784,7 @@ namespace LoveMyShelf {
                 K(T("Select all","모두 선택"),"Ctrl+","A"),K(T("Copy / cut / paste files","파일 복사 / 잘라내기 / 붙여넣기"),"Ctrl+","C","X","V"),K(T("Clear selection","선택 해제"),"Esc"),K(T("Select a folder to add","추가할 폴더 선택"),"Ctrl+","O"),K(T("Search names","이름 검색"),"Ctrl+","F"),K(T("Back / forward","뒤로 / 앞으로"),"Alt+","←","→"),K(T("Up to the folder above","위 폴더로"),"Alt+","↑"),K(T("Type a path in the address bar","주소창에 경로 입력"),"Ctrl+","L"),K(T("Folder tree","폴더 트리"),"Ctrl+","T"),K(T("Refresh","새로 고침"),"F5")}});
             keys.Items.Add(new Card {Title=T("Large view","크게 보기"),Keys=new[]{
                 K(T("Previous / next file","이전 / 다음 파일"),"K","L"),K(T("Play / pause","재생 / 일시정지"),"Space"),K(T("Skip","건너뛰기"),"←","→"),K(T("30 s / 1 min / 5 min","30초 / 1분 / 5분"),"Ctrl","Shift","Ctrl+Alt"),
-                K(T("One scene at a time","한 장면씩"),"D","F"),K(T("Brightness (Q: all back)","밝기 (Q: 모두 원래대로)"),"Q","W","E"),K(T("Contrast","대비"),"R","T"),K(T("Saturation","채도"),"Y","U"),K(T("Color temperature","색 온도"),"I","O"),K(T("Sharpen","선명하게"),"Ctrl","R"),K(T("Auto adjust","자동 보정"),"="),K(T("Brightness style","밝기 방식"),"4"),K(T("Playback speed","재생 속도"),"Z","X","C","V"),K(T("Turn a quarter","90도 돌리기"),"Alt","K"),K(T("Zoom in / out","확대 / 축소"),T("Wheel","휠"),"Num +","Num −"),K(T("Subtitle timing","자막 싱크"),",",".",";"),K(T("Sound timing","소리 싱크"),"Shift",",",".","/"),K(T("Volume","볼륨"),"↑","↓"),K(T("Sound off / on","소리 끄기 / 켜기"),"M"),K(T("Clear voice on / off","목소리 또렷하게 켜기 / 끄기"),"N"),K(T("Capture this scene","지금 장면 캡처"),"/"),K(T("GIF cover part","GIF 표지 구간"),"[","]"),K(T("Part: start → end → clear / clear","구간: 시작 → 끝 → 지우기 / 지우기"),"\\","Backspace"),K(T("GIF cover from the part, right away","구간으로 GIF 표지 바로"),"Enter"),K(T("Always on top","항상 위"),"Ctrl","T"),K(T("File information","파일 정보"),"Tab"),K(T("Move the original to the Recycle Bin","원본을 휴지통으로 보내기"),"Delete"),K(T("Controls window","조작 창"),T("Right-click","오른쪽 클릭")),K(T("Close","닫기"),"Esc")}});
+                K(T("One scene at a time","한 장면씩"),"D","F"),K(T("Brightness (Q: all back)","밝기 (Q: 모두 원래대로)"),"Q","W","E"),K(T("Contrast","대비"),"R","T"),K(T("Saturation","채도"),"Y","U"),K(T("Color temperature","색 온도"),"I","O"),K(T("Sharpen","선명하게"),"Ctrl","R"),K(T("Auto adjust","자동 보정"),"="),K(T("Brightness style","밝기 방식"),"4"),K(T("Playback speed","재생 속도"),"Z","X","C","V"),K(T("Turn left / right","왼쪽 / 오른쪽으로 회전"),"A","S"),K(T("Turn a quarter","90도 돌리기"),"Alt","K"),K(T("Zoom in / out","확대 / 축소"),T("Wheel","휠"),"Num +","Num −"),K(T("Subtitle timing","자막 싱크"),",",".",";"),K(T("Sound timing","소리 싱크"),"Shift",",",".","/"),K(T("Volume","볼륨"),"↑","↓"),K(T("Sound off / on","소리 끄기 / 켜기"),"M"),K(T("Clear voice on / off","목소리 또렷하게 켜기 / 끄기"),"N"),K(T("Capture this scene","지금 장면 캡처"),"/"),K(T("GIF cover part","GIF 표지 구간"),"[","]"),K(T("Part: start → end → clear / clear","구간: 시작 → 끝 → 지우기 / 지우기"),"\\","Backspace"),K(T("GIF cover from the part, right away","구간으로 GIF 표지 바로"),"Enter"),K(T("Always on top","항상 위"),"Ctrl","T"),K(T("File information","파일 정보"),"Tab"),K(T("Move the original to the Recycle Bin","원본을 휴지통으로 보내기"),"Delete"),K(T("Controls window","조작 창"),T("Right-click","오른쪽 클릭")),K(T("Close","닫기"),"Esc")}});
             keys.Items.Add(new Card {Title=T("Making a cover","표지 만들기"),Keys=new[]{
                 K(T("Zoom in / out","확대 / 축소"),"Num +","Num −"),K(T("Previous / next scene","이전 / 다음 장면"),"D","F"),K(T("Skip","건너뛰기"),"←","→"),K(T("30 s / 1 min / 5 min","30초 / 1분 / 5분"),"Ctrl","Shift","Ctrl+Alt"),
                 K(T("All adjustments back (again: undo) / darker / brighter","보정 모두 원래대로(한 번 더: 되돌리기) / 어둡게 / 밝게"),"Q","W","E"),K(T("Contrast","대비"),"R","T"),K(T("Saturation","채도"),"Y","U"),K(T("Color temperature","색 온도"),"I","O"),K(T("Sharpen","선명하게"),"Ctrl","R"),K(T("Auto adjust (again: undo)","자동 보정 (한 번 더: 되돌리기)"),"="),K(T("Brightness style","밝기 방식"),"4"),K(T("Close without saving","저장하지 않고 닫기"),"Esc")}});

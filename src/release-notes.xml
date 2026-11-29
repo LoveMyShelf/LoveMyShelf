@@ -8,13 +8,25 @@
      Newer copies also read (optional; an older copy ignores them, so the plain text must read well alone):
      boldKo/boldEn = phrases of the text drawn bold, separated by | (each must appear in the text exactly),
      tryKo/tryEn = one short "try it" line, star="yes" = the version's main item (one per version).
+     notice="yes" = a word from the maker shown first in large letters, its lines as written ([ ] stay plain);
+     image = a picture above it, a file in src\news built into the program (skipped when the file isn't there).
      &amp;#10; starts a new paragraph. [Button name] in the text is drawn as a chip. Nothing is ever folded away:
      write so the whole page reads easily from top to bottom. -->
 <notes>
-  <release version="1.1.2"
-    summaryKo="아래쪽 가운데의 [전체 모음]에서 추가한 폴더의 사진·영상을 한 번에 볼 수 있어요. [새 파일로 저장]으로 만든 파일은 정한 폴더 한 곳에 모을 수 있어요."
-    summaryEn="[All files] at the bottom middle shows every photo and video in the folders you added at once. Files made with [Save as new file] can gather in one folder you choose.">
-    <item group="new" icon="image" star="yes"
+  <release version="1.1.2" summaryKo="" summaryEn="">
+    <!-- A word from the maker, shown first in large letters (notice="yes"). An older copy shows it as the
+         version's main item (star="yes") in its blue box at the top. -->
+    <item group="new" icon="news" star="yes" notice="yes" image="notice-1.1.2.png"
+      titleKo="안녕하세요"
+      titleEn="Hello"
+      textKo="'의견 보내기' 기능을 만들고, 아무도 관심이 없는 줄 알았는데&#10;알림이 안 온 것이었어요.. 이걸 이제 봤습니다.&#10;&#10;확대가 안 됨 : 다른 분은 되어서 구체적인 정보가 필요합니다.....ㅠㅠ&#10;확대 단축키 : 의견 주셔서 감사합니다&#10;동영상 회전할 때 확대 유지 : 의견 주셔서 감사합니다 (tmi : 사실 동영상 회전 부분은 여러 기술적인 문제로 인하여 15번 정도 ai작업과 피드백을 반복했었어서.. 솔직히 잘 안 될 수 있습니다. 원래는 동영상 자체를 재생시키면서 회전하려다 아무리 다양한 방법을 써도 여러 문제가 해결이 안 되었습니다. 그래서 세밀한 각도조정은 표지 선택창에서 할 것이기 때문에 대략적인 감만 잡도록 하는 방향으로 하였습니다. 그래서 일시정지하고 그 시간의 이미지를 불러와서 그걸 회전하는 것을 보고 각도값만 인식한 다음 다시 동영상을 그 각도로 재생시키는 것입니다. 이미지를 확대한 값을 동영상에 적용하는 것이 구현 가능하겠지만 시행착오를 또 많이 겪어야 할 것 같아 시간이 필요합니다.)&#10;사진별, 동영상별 보기 : 의견 주셔서 감사합니다!&#10;동영상 자르기 및 합치기 : 의견 주셔서 감사합니다!!! 진심으로요!!! 저는 원하는 사람이 없을 것 같아서 안 넣고 있었습니다. 계속 고민하고 있었습니다!&#10;다만 지금 당장 하는 것은 아래와 같은 사정으로 인하여 조금 기다려주셔야 합니다.&#10;&#10;사실&#10;제가 일반 노트북으로 ㅁ작업을 해왔는데&#10;메모리 소모를 줄이려고 정말 많은 일들을 했었어요..&#10;하지만 더 이상 제 컴퓨터에서는 ai앱과 이 앱이 동시에 돌아가지 않게 되었습니다.&#10;&#10;그래서 처음부터 새로운 앱을 만들고 있습니다.&#10;기능은 100% 유지하면서 메모리를 아끼는 방법을 연구하고 있습니다.&#10;(당연히 기능은 앞으로도 계속 추가될 것입니다.)&#10;이번에는 github가 아니라&#10;마이크로소프트 스토어에 '간직(GanJik)'이라는 이름으로 무료로 올릴 예정입니다.&#10;마이크로소프트의 심사를 받으며, 설치시에도&#10;[&quot;Windows의 PC 보호&quot; 창이 뜨면 추가 정보 → 실행] 같은 께름칙한 상황이 없어질 것입니다.&#10;아마 사용하시는 입장에서도 이게 훨씬 편하시리라 생각됩니다.&#10;감사합니다.&#10;&#10;그리고 다음 수정 사항은 지나치게 불편한 점들이어서 새앱 만드는 중에 별도 세션으로 급히 수정하였습니다."
+      textEn="I made the 'Send feedback' feature and thought nobody was interested,&#10;but the notices just weren't reaching me.. I only saw them now.&#10;&#10;Zoom doesn't work: it works for someone else, so I need more specific information..... T_T&#10;A zoom shortcut: thank you for the suggestion&#10;Keeping the zoom while a video turns: thank you for the suggestion (TMI: the video rotation went through about 15 rounds of AI work and feedback because of several technical problems.. honestly, it may not work well. At first I tried to turn the video itself while it plays, but no matter what I tried, several problems stayed unsolved. Fine angle adjustment will be done in the cover window anyway, so I went with giving just a rough feel. So it pauses, takes the picture at that moment, turns that picture, reads only the angle, and then plays the video again at that angle. Applying the picture's zoom to the video could be done, but it would probably take a lot of trial and error again, so I need time.)&#10;Viewing photos only, videos only: thank you for the suggestion!&#10;Cutting and joining videos: thank you for the suggestion!!! I really mean it!!! I didn't add it because I thought nobody would want it. I had been thinking about it all along!&#10;But doing it right now will take a little waiting, for the reason below.&#10;&#10;The truth is,&#10;I've been working on an ordinary laptop,&#10;and I did a lot to cut down memory use..&#10;But my computer can no longer run the AI app and this app at the same time.&#10;&#10;So I'm making a new app from scratch.&#10;I'm working out how to save memory while keeping 100% of the features.&#10;(Of course, features will keep being added.)&#10;This time, not on GitHub but&#10;on the Microsoft Store, for free, under the name 'GanJik (간직)'.&#10;It goes through Microsoft's review, and when installing,&#10;uneasy moments like [&quot;Windows protected your PC&quot; window → More info → Run anyway] will be gone.&#10;I think this will be much easier for you as a user too.&#10;Thank you.&#10;&#10;And the following fixes were for things that were far too inconvenient, so I fixed them in a hurry in a separate session while making the new app."/>
+    <item group="new" icon="image" keys="A S"
+      titleKo="A, S 키로 회전"
+      titleEn="Turn with A and S"
+      textKo="크게 보기에서 A를 누르면 왼쪽으로, S를 누르면 오른쪽으로 회전해요. 한 번에 도는 각도는 설명서 겸 옵션의 [영상에서 장면 고르기]에서 정해요(처음에는 10도). 누르고 있으면 계속 돌고, 90도마다 잠깐 멈춰서 똑바로 세우기 쉬워요."
+      textEn="In the large view, A turns the picture to the left and S to the right. How far one press turns it is set in Guide &amp; Options → [Scenes from videos] (10° at first). Hold the key and it keeps turning, resting a moment at every 90° so it is easy to stand the picture straight."/>
+    <item group="new" icon="image"
       titleKo="추가한 폴더를 한 번에 보는 전체 모음"
       titleEn="All files: every added folder at once"
       textKo="아래쪽 가운데에 [전체 모음]이 생겼어요. LoveMyShelf에 추가한 폴더와 그 하위 폴더의 사진·영상을 표지가 있든 없든 모두 한 화면에 모아 보여 줘요. 왼쪽 아래의 [전체], [표지 X], [표지 O]로 다시 나눠 볼 수 있고, 칸에 마우스를 올리면 어느 폴더에 있는지 나와요. 왼쪽 폴더 트리의 LoveMyShelf 아래에도 있어요."
@@ -30,6 +42,11 @@
       textEn="Files made with [Save as new file] in the cover window and the Make GIF cover window can now gather in one folder you choose instead of next to the original. In Guide &amp; Options → [Saving covers], change ‘Where should files from Save as new file go?’ to ‘Gather them in one folder’ and pick the folder under it. At first it stays next to the original, as before.&#10;When files gather in one folder, the folder window stays on the folder you were looking at after saving, and a notice tells you the file's name and folder. Click [Show] in the notice to go there with the file selected."
       boldKo="[새 파일로 저장]|정한 폴더 한 곳에"
       boldEn="[Save as new file]|one folder you choose"/>
+    <item group="better" icon="order"
+      titleKo="단축키를 키 하나로도 바꾸기"
+      titleEn="Change a shortcut to a single key"
+      textKo="설명서 겸 옵션의 [고급]에서 크게 보기 단축키를 바꿀 때, 누른 그대로 단축키가 돼요. Ctrl+←(30초 뒤로)처럼 처음에 Ctrl이나 Shift가 붙어 있던 키도 키 하나로 바꿀 수 있고, 반대로 어떤 키든 Ctrl·Alt·Shift를 붙여 쓸 수도 있어요. 전에는 두 키를 함께 누르는 단축키는 바꿔도 Ctrl이나 Shift를 계속 같이 눌러야 했어요."
+      textEn="When you change a large view shortcut in Guide &amp; Options → [Advanced], it becomes exactly what you press. A key that starts with Ctrl or Shift, like Ctrl+← (30 seconds back), can become a single key, and any key can also take Ctrl, Alt or Shift. Before, a shortcut pressed with two keys still needed Ctrl or Shift after you changed it."/>
     <item group="better" icon="image"
       titleKo="네모를 가로나 세로로만 늘리기"
       titleEn="Stretch a box only across or only up and down"
@@ -37,6 +54,11 @@
       textEn="The [▭ Where to cut ▾] box in the large view, and boxes, circles, mosaics and pen drawings in the cover window and the Make GIF cover window, now have a handle in the middle of each side. Dragging a side moves only that side, so only the width or only the height changes. Pointing at a handle shows with an arrow which way it pulls."
       boldKo="변 가운데 손잡이|가로나 세로만"
       boldEn="a handle in the middle of each side|only the width or only the height"/>
+    <item group="fixed" icon="check"
+      titleKo="폴더 창 최소화 안내를 누를 수 있게"
+      titleEn="The tip to minimize the folder window can be clicked"
+      textKo="크게 보기에서 영상을 틀 때 왼쪽 위에 뜨는 폴더 창 최소화 안내가 이제 10초 동안 보이고, 마우스를 올려 두면 사라지지 않아요. 안내의 [지금 최소화하기]를 누르면 폴더 창이 바로 내려가요. 전에는 너무 빨리 사라졌고, 누르려고 마우스를 위로 올리면 전체 화면의 제목줄이 내려와서 가렸어요."
+      textEn="When a video starts in the large view, the tip at the top left about minimizing the folder window now stays for 10 seconds, and it doesn't go away while the mouse is on it. Click [Minimize it now] in the tip and the folder window goes down right away. It used to disappear too fast, and moving the mouse up to click it brought the full screen title bar down over it."/>
     <item group="fixed" icon="check"
       titleKo="자를 곳 네모를 그릴 때 재생바·제목줄이 가리던 것"
       titleEn="The bars no longer cover the picture while drawing where to cut"

@@ -9,14 +9,27 @@ namespace LoveMyShelf {
     // Only the key that does each thing changes: the guide, the shortcut list, tooltips and notices keep showing
     // the default keys (a decision made on 2026-11-25: few people change them, and the Advanced page says so).
     internal static class ViewerKeys {
+        // A key with the Shift, Ctrl and Alt pressed with it. Key.None is a job that has no key for now.
+        internal struct Shortcut : IEquatable<Shortcut> {
+            public readonly Key Key;public readonly ModifierKeys Mods;
+            public Shortcut(Key key,ModifierKeys mods) {Key=key;Mods=mods&(ModifierKeys.Shift|ModifierKeys.Control|ModifierKeys.Alt);}
+            public bool Equals(Shortcut other) {return Key==other.Key && Mods==other.Mods;}
+            public override bool Equals(object other) {return other is Shortcut && Equals((Shortcut)other);}
+            public override int GetHashCode() {return (int)Key | ((int)Mods<<16);}
+            public static bool operator==(Shortcut a,Shortcut b) {return a.Equals(b);}
+            public static bool operator!=(Shortcut a,Shortcut b) {return !a.Equals(b);}
+        }
+        static readonly Shortcut NoKey=new Shortcut(Key.None,ModifierKeys.None);
         internal sealed class Command {
             public string Id,En,Ko;public Key Default;
-            // Shift, Ctrl or Alt that always go with this action's key (Shift + ← is a minute, like PotPlayer). Changing
-            // the key in Advanced keeps them.
+            // Shift, Ctrl or Alt that go with this action's first key (Shift + ← is a minute, like PotPlayer).
+            // A key chosen in Advanced is taken as pressed: one key alone, or with Shift, Ctrl or Alt
+            // (2026-11-29 user: changing Ctrl or Shift keys still had to be pressed with two keys, which was very inconvenient).
             public ModifierKeys Mods;
             // Other keys that do the same thing while this action still has its default key (the number pad's /).
             public Key[] Also=new Key[0];
             public string Name {get {return L.Korean?Ko:En;}}
+            public Shortcut First {get {return new Shortcut(Default,Mods);}}
         }
         // In the order of the shortcut list in the guide, so they are easy to find.
         // 2026-11-27 user: "단축키는 팟플레이어랑 그냥 똑같이 하고 겹치는 거 기존 거는 그냥 다른 버튼이나 오른쪽 클릭했을 때 뜨는
@@ -54,6 +67,9 @@ namespace LoveMyShelf {
             A("slower","Slower","느리게",Key.X),
             A("faster","Faster","빠르게",Key.C),
             A("double","2× speed and back","2배속 켜기 / 끄기",Key.V),
+            // A left, S right, by the degrees chosen in Guide & Options (2026-11-29 user).
+            A("turnLeft","Turn left","왼쪽으로 회전",Key.A),
+            A("turnRight","Turn right","오른쪽으로 회전",Key.S),
             M("turn90","Turn a quarter","90도씩 돌리기",ModifierKeys.Alt,Key.K),
             A("zoomIn","Zoom in","확대",Key.Add,Key.NumPad9),
             A("zoomOut","Zoom out","축소",Key.Subtract,Key.NumPad1),
@@ -100,33 +116,44 @@ namespace LoveMyShelf {
             }
             return true;
         }
+        // Also the ones Windows keeps for itself: Alt+F4 closes the window, Alt+Space opens its menu.
+        internal static bool CanUse(Shortcut shortcut) {
+            if(!CanUse(shortcut.Key))return false;
+            if(shortcut.Mods==ModifierKeys.Alt && (shortcut.Key==Key.F4 || shortcut.Key==Key.Space || shortcut.Key==Key.Tab))return false;
+            return true;
+        }
 
         // The map the large view reads: key with its Shift / Ctrl / Alt → action id. Rebuilt whenever the options are
         // loaded or changed.
-        static Dictionary<int,string> map=Build(new Dictionary<string,Key>());
-        internal static void Use(Preferences prefs) {map=Build(prefs!=null?prefs.Shortcuts:new Dictionary<string,Key>());}
-        static int Chord(Key key,ModifierKeys mods) {return (int)key | ((int)(mods&(ModifierKeys.Shift|ModifierKeys.Control|ModifierKeys.Alt))<<16);}
+        static Dictionary<Shortcut,string> map=Build(new Dictionary<string,Shortcut>());
+        internal static void Use(Preferences prefs) {map=Build(prefs!=null?prefs.Shortcuts:new Dictionary<string,Shortcut>());}
         // The key as pressed now (with the Shift, Ctrl and Alt held).
         internal static string ActionFor(Key key) {return ActionFor(key,Keyboard.Modifiers);}
-        internal static string ActionFor(Key key,ModifierKeys mods) {string id;return map.TryGetValue(Chord(key,mods),out id)?id:null;}
+        internal static string ActionFor(Key key,ModifierKeys mods) {string id;return map.TryGetValue(new Shortcut(key,mods),out id)?id:null;}
 
-        internal static Key KeyOf(Dictionary<string,Key> changed,Command action) {
-            Key key;return changed!=null && changed.TryGetValue(action.Id,out key)?key:action.Default;
+        internal static Shortcut ShortcutOf(Dictionary<string,Shortcut> changed,Command action) {
+            Shortcut shortcut;return changed!=null && changed.TryGetValue(action.Id,out shortcut)?shortcut:action.First;
         }
-        static Dictionary<int,string> Build(Dictionary<string,Key> changed) {
-            var result=new Dictionary<int,string>();
-            foreach(var action in All)result[Chord(KeyOf(changed,action),action.Mods)]=action.Id;
+        static Dictionary<Shortcut,string> Build(Dictionary<string,Shortcut> changed) {
+            var result=new Dictionary<Shortcut,string>();
+            foreach(var action in All) {
+                var shortcut=ShortcutOf(changed,action);
+                if(shortcut.Key!=Key.None)result[shortcut]=action.Id;
+            }
             // The extra keys only while the action has its own key and nothing else took them.
             foreach(var action in All)
-                if(KeyOf(changed,action)==action.Default)
-                    foreach(var also in action.Also)if(!result.ContainsKey(Chord(also,action.Mods)))result[Chord(also,action.Mods)]=action.Id;
+                if(ShortcutOf(changed,action)==action.First)
+                    foreach(var also in action.Also) {
+                        var extra=new Shortcut(also,action.Mods);
+                        if(!result.ContainsKey(extra))result[extra]=action.Id;
+                    }
             return result;
         }
         // The action that already uses this key (other than the one being changed), or null. Counts the extra keys
         // still working (the number pad's /), so taking one of them asks first too.
-        internal static Command UsedBy(Dictionary<string,Key> changed,Key key,Command except) {
+        internal static Command UsedBy(Dictionary<string,Shortcut> changed,Shortcut shortcut,Command except) {
             string id;
-            if(!Build(changed).TryGetValue(Chord(key,except.Mods),out id))return null;
+            if(shortcut.Key==Key.None || !Build(changed).TryGetValue(shortcut,out id))return null;
             var owner=All.First(a=>a.Id==id);
             return owner==except?null:owner;
         }
@@ -136,19 +163,22 @@ namespace LoveMyShelf {
             "brightnessReset","brightnessStyle","sharpen","autoAdjust","turn90","zoomReset","panReset","subReset","audioReset","partCycle","quickGif","onTop","close"};
         internal static bool OncePerPress(string id) {return id!=null && once.Contains(id);}
         // True when this is one of the job's first keys (what the large view has always used).
-        internal static bool IsFirstKey(string id,Key key) {
+        internal static bool IsFirstKey(string id,Key key,ModifierKeys mods) {
             var action=All.FirstOrDefault(a=>a.Id==id);
-            return action!=null && (action.Default==key || action.Also.Contains(key));
+            if(action==null)return false;
+            var pressed=new Shortcut(key,mods);
+            return action.First==pressed || (action.Also.Contains(key) && pressed.Mods==action.Mods);
         }
         // Gives the action a key. A key equal to the default is not stored, so the file keeps only real changes.
-        internal static void Set(Dictionary<string,Key> changed,Command action,Key key) {
-            if(key==action.Default)changed.Remove(action.Id);else changed[action.Id]=key;
+        internal static void Set(Dictionary<string,Shortcut> changed,Command action,Shortcut shortcut) {
+            if(shortcut==action.First)changed.Remove(action.Id);else changed[action.Id]=shortcut;
         }
 
-        // The key with the Shift / Ctrl / Alt that go with this action: "Ctrl+Alt+←".
-        internal static string Label(Command action,Key key) {
-            string mods=((action.Mods&ModifierKeys.Control)!=0?"Ctrl+":"")+((action.Mods&ModifierKeys.Alt)!=0?"Alt+":"")+((action.Mods&ModifierKeys.Shift)!=0?"Shift+":"");
-            return mods+Label(key);
+        // The key with the Shift / Ctrl / Alt pressed with it: "Ctrl+Alt+←".
+        internal static string Label(Shortcut shortcut) {
+            if(shortcut.Key==Key.None)return L.P("No key","키 없음");
+            string mods=((shortcut.Mods&ModifierKeys.Control)!=0?"Ctrl+":"")+((shortcut.Mods&ModifierKeys.Alt)!=0?"Alt+":"")+((shortcut.Mods&ModifierKeys.Shift)!=0?"Shift+":"");
+            return mods+Label(shortcut.Key);
         }
         // How a key is written on its chip: the same signs as on the keyboard and in the guide.
         internal static string Label(Key key) {
@@ -169,23 +199,35 @@ namespace LoveMyShelf {
             return key.ToString();
         }
 
-        internal static Dictionary<string,Key> Read(XElement xml) {
-            var result=new Dictionary<string,Key>(StringComparer.Ordinal);
+        internal static Dictionary<string,Shortcut> Read(XElement xml) {
+            var result=new Dictionary<string,Shortcut>(StringComparer.Ordinal);
             var group=xml.Element("shortcuts");
             if(group==null)return result;
             foreach(var item in group.Elements("key")) {
                 string id=(string)item.Attribute("action");Key key;
                 var action=All.FirstOrDefault(a=>a.Id==id);
-                if(action!=null && Enum.TryParse((string)item.Attribute("key"),out key) && Enum.IsDefined(typeof(Key),key) && CanUse(key) && key!=action.Default)result[id]=key;
+                if(action==null || !Enum.TryParse((string)item.Attribute("key"),out key) || !Enum.IsDefined(typeof(Key),key))continue;
+                // Before 1.1.2 there was no mods: the job's own Shift / Ctrl / Alt always went with the key.
+                ModifierKeys mods=action.Mods;
+                string written=(string)item.Attribute("mods");
+                if(written!=null && !Enum.TryParse(written,out mods))continue;
+                var shortcut=new Shortcut(key,mods);
+                if(shortcut==NoKey || (CanUse(shortcut) && shortcut!=action.First))result[id]=shortcut;
             }
+            // A job added later can find its first key already given to another job by the person (A and S turn the
+            // picture since 1.1.2). The person's choice stays, and the new job has no key until one is given in Advanced.
+            foreach(var action in All)
+                if(!result.ContainsKey(action.Id) && result.Values.Contains(action.First))result[action.Id]=NoKey;
             // Two jobs on one key can only come from a hand-edited file: then every key goes back to the first ones.
-            if(All.Select(a=>Chord(KeyOf(result,a),a.Mods)).Distinct().Count()!=All.Length)result.Clear();
+            var used=All.Select(a=>ShortcutOf(result,a)).Where(s=>s.Key!=Key.None).ToList();
+            if(used.Distinct().Count()!=used.Count)result.Clear();
             return result;
         }
-        internal static XElement Xml(Dictionary<string,Key> changed) {
+        internal static XElement Xml(Dictionary<string,Shortcut> changed) {
             if(changed==null || changed.Count==0)return null;
             return new XElement("shortcuts",All.Where(a=>changed.ContainsKey(a.Id))
-                .Select(a=>new XElement("key",new XAttribute("action",a.Id),new XAttribute("key",changed[a.Id].ToString()))));
+                .Select(a=>new XElement("key",new XAttribute("action",a.Id),new XAttribute("key",changed[a.Id].Key.ToString()),
+                    new XAttribute("mods",changed[a.Id].Mods.ToString()))));
         }
     }
 }

@@ -185,7 +185,7 @@ If you're not sure, choose WebP (it is selected at first); if you'll post it whe
 | **R** | Switch the brightness style (each press moves to the next): Soft (the usual one, brightens faces gently and brightly) / See in the dark (lifts only the dark parts a lot, so things are easy to tell apart even in a very dark video) / Milky (as if laying a white veil over the whole screen, all white at +100) |
 | **Z** / **X** / **C** | Original speed / 0.1× slower / 0.1× faster |
 | **V** | Straight to 2× speed (press again to return to 1×) |
-| **I** / **O** / **P** | Rotation back to normal / turn left / turn right (default 10° at a time; you can choose from 1° to 45° in **Guide & Options → Scenes from videos**. Hold the key and it keeps turning, resting a moment at every 90°. **I** puts the angle, size and place all back) |
+| **A** / **S** | Turn left / turn right (default 10° at a time; you can choose from 1° to 45° in **Guide & Options → Scenes from videos**. Hold the key and it keeps turning, resting a moment at every 90°. **Reset** in the controls window puts the angle, size and place all back) |
 | **Mouse wheel** | Zoom in / out (up to 8×. A turned picture can zoom out until all of it fits. If part of it is past the edge of the screen, drag to move it into view) |
 | **↑** / **↓** | Volume up / down by 5 (the next video starts at that volume too) |
 | **M** | Sound off / on |
@@ -199,7 +199,7 @@ If you're not sure, choose WebP (it is selected at first); if you'll post it whe
 | **Esc** | Close the large view |
 
 - The playback bar at the bottom has the playback position and the **Volume**. **X** / **C** change the speed by 0.1× (0.2× to 4×), and **Z** returns to 1×.
-- **Right-click** the screen and the controls window opens. Every control is listed with its key, such as moving by scene (D, F), brightness (Q, W, E, R) and rotation (I, O, P), so you can look here when you can't remember a key. Clicking a button with the mouse does the same thing, and holding it down keeps it going. Capturing a scene, the subtitle explorer, Clear voice and Open file location are here too.
+- **Right-click** the screen and the controls window opens. Every control is listed with its key, such as moving by scene (D, F), brightness (Q, W, E, R) and rotation (A, S), so you can look here when you can't remember a key. Clicking a button with the mouse does the same thing, and holding it down keeps it going. Capturing a scene, the subtitle explorer, Clear voice and Open file location are here too.
 - Press **O** or **P** and a video stops on that scene and becomes a small picture that never touches the edges of the screen at any angle. About 0.5 seconds after you let go, it plays on from the same scene at that angle. Set the angle first, then adjust the size with the wheel.
 - Rotation and zoom stay only while you look at that file. When you go on to the next file they return to normal. The seek-bar thumbnail looks just like the screen, and if you click **Make cover** like this, the scene list and the cover (GIF covers too) continue at the same angle, size and place.
 - Press **Delete** and the file goes to the Recycle Bin right away, with no confirmation window. If you sent it by mistake, you can restore it from the Windows Recycle Bin. A large view opened from **Cover collection** doesn't delete originals.

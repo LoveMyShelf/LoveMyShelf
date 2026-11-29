@@ -152,8 +152,8 @@ namespace LoveMyShelf {
         public bool ClearVoice;
         // Clear voice strength 1..100 (2026-11-27: a number; the old gentle / normal / strong are 25 / 50 / 100).
         public int ClearVoiceLevel=50;
-        // The large view's keys the person changed in Advanced (action id → key); empty means all defaults. See ViewerKeys.
-        public Dictionary<string,System.Windows.Input.Key> Shortcuts=new Dictionary<string,System.Windows.Input.Key>(StringComparer.Ordinal);
+        // The large view's keys the person changed in Advanced (action id → key with its Shift / Ctrl / Alt); empty means all defaults. See ViewerKeys.
+        public Dictionary<string,ViewerKeys.Shortcut> Shortcuts=new Dictionary<string,ViewerKeys.Shortcut>(StringComparer.Ordinal);
         // How strongly the cover frame sticks to the picture's edges: screen pixels where it starts to stick (0 = off).
         // 2026-11-27 user: the magnet was too weak, so 20 instead of the old fixed 8.
         public int SnapPixels=20;
@@ -332,7 +332,7 @@ namespace LoveMyShelf {
             var copy=(Preferences)MemberwiseClone();
             copy.MonitorSpeakers=new Dictionary<string,SpeakerChoice>(MonitorSpeakers,StringComparer.OrdinalIgnoreCase);
             copy.SpeakerVolumes=new Dictionary<string,int>(SpeakerVolumes,StringComparer.OrdinalIgnoreCase);
-            copy.Shortcuts=new Dictionary<string,System.Windows.Input.Key>(Shortcuts,StringComparer.Ordinal);
+            copy.Shortcuts=new Dictionary<string,ViewerKeys.Shortcut>(Shortcuts,StringComparer.Ordinal);
             return copy;
         }
         internal bool SameAs(Preferences other) {return ToXml().ToString()==other.ToXml().ToString();}

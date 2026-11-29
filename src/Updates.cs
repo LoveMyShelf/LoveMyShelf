@@ -17,7 +17,7 @@ using System.Xml.Linq;
 namespace LoveMyShelf {
     internal static class AppInfo {
         // Keep in step with the GitHub release tag (v1.2.0 and so on).
-        internal const string Version="1.1.1";
+        internal const string Version="1.1.2";
         // The last version without the "updated" notice: someone coming from it has no record of what they last saw.
         internal const string LastWithoutNotice="1.0.4";
         internal const string ReleasesPage="https://github.com/LoveMyShelf/LoveMyShelf/releases/latest";
@@ -87,6 +87,10 @@ namespace LoveMyShelf {
         internal string[] BoldKo=new string[0],BoldEn=new string[0];
         internal string TryKo="",TryEn="";
         internal bool Star;
+        // A word from the maker, drawn first in large letters with its lines as written (1.1.2 and later), and the
+        // picture above it (a file in src\news built into the program; skipped when this copy doesn't have it).
+        internal bool Notice;
+        internal string Image="";
     }
     // What changed in one version, in both languages. It travels inside the signed update list.
     internal sealed class ReleaseNote {
@@ -297,7 +301,8 @@ namespace LoveMyShelf {
                             Keys=keys.Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries),
                             BoldKo=Phrases((string)item.Attribute("boldKo")),BoldEn=Phrases((string)item.Attribute("boldEn")),
                             TryKo=(string)item.Attribute("tryKo")??"",TryEn=(string)item.Attribute("tryEn")??"",
-                            Star=(string)item.Attribute("star")=="yes"};
+                            Star=(string)item.Attribute("star")=="yes",
+                            Notice=(string)item.Attribute("notice")=="yes",Image=(string)item.Attribute("image")??""};
                         if(entry.TitleKo.Length>0 && entry.TitleEn.Length>0)note.Items.Add(entry);
                     }
                     if(note.Items.Count>0)notes.Add(note);

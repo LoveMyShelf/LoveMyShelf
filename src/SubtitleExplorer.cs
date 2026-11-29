@@ -150,7 +150,7 @@ namespace LoveMyShelf {
         // The list has focus most of the time, and these keys still belong to the video.
         void ForwardKeys(object sender,KeyEventArgs e) {
             if(Keyboard.FocusedElement is TextBox)return;
-            var key=e.Key==Key.ImeProcessed?e.ImeProcessedKey:e.Key;
+            var key=e.Key==Key.ImeProcessed?e.ImeProcessedKey:e.Key==Key.System?e.SystemKey:e.Key; // Alt+key too, as a chosen shortcut can be
             // The keys that play, step a scene or skip, as set in Guide & Options → Advanced (Space, D, F, ← → by default).
             string job=ViewerKeys.ActionFor(key);
             if(job!="play" && job!="sceneBack" && job!="sceneForward" && job!="back" && job!="forward")return;
