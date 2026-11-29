@@ -125,8 +125,15 @@ namespace LoveMyShelf {
                     if(stream==null)return null;
                     var bitmap=new BitmapImage();
                     bitmap.BeginInit();bitmap.CacheOption=BitmapCacheOption.OnLoad;bitmap.StreamSource=stream;bitmap.EndInit();bitmap.Freeze();
-                    return new Image {Source=bitmap,Stretch=Stretch.Uniform,StretchDirection=StretchDirection.DownOnly,MaxHeight=460,
+                    var image=new Image {Source=bitmap,Stretch=Stretch.Uniform,StretchDirection=StretchDirection.DownOnly,MaxHeight=460,
                         HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,0,0,16)};
+                    // A screen capture: one picture pixel to one screen pixel at most, so its small letters stay sharp.
+                    image.Loaded+=delegate {
+                        var source=PresentationSource.FromVisual(image);
+                        double scale=source!=null && source.CompositionTarget!=null?source.CompositionTarget.TransformToDevice.M11:1;
+                        image.MaxWidth=bitmap.PixelWidth/Math.Max(1,scale);
+                    };
+                    return image;
                 }
             } catch(Exception) {return null;}
         }
